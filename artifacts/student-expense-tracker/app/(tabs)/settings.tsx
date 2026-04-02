@@ -7,7 +7,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
@@ -17,7 +16,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useExpenses } from "@/context/ExpenseContext";
 import { useColors } from "@/hooks/useColors";
 
-const CURRENCIES = ["INR", "USD", "EUR", "GBP", "PKR", "AED", "SAR"];
 
 export default function SettingsScreen() {
   const colors = useColors();
@@ -28,7 +26,6 @@ export default function SettingsScreen() {
   const [weeklyLimit, setWeeklyLimit] = useState(profile.weeklyLimit.toString());
   const [monthlyLimit, setMonthlyLimit] = useState(profile.monthlyLimit.toString());
 
-  const [currency, setCurrency] = useState(profile.currency);
   const [customAdvice, setCustomAdvice] = useState(profile.customAdvice);
   const [savingsGoalName, setSavingsGoalName] = useState(profile.savingsGoalName);
   const [savingsGoal, setSavingsGoal] = useState(profile.savingsGoal.toString());
@@ -45,7 +42,7 @@ export default function SettingsScreen() {
 
     updateProfile({
       name: name.trim() || "Student",
-      currency,
+      currency: "INR",
       weeklyLimit: weekly,
       monthlyLimit: monthly,
       customAdvice: profile.isPro ? customAdvice : profile.customAdvice,
@@ -130,27 +127,6 @@ export default function SettingsScreen() {
               placeholder="Enter your name"
               placeholderTextColor={colors.mutedForeground}
             />
-          </Field>
-          <Field label="Currency" colors={colors}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.currencyRow}>
-              {CURRENCIES.map((c) => (
-                <Pressable
-                  key={c}
-                  onPress={() => setCurrency(c)}
-                  style={[
-                    styles.currencyChip,
-                    {
-                      backgroundColor: currency === c ? colors.primary : colors.muted,
-                      borderRadius: colors.radius - 4,
-                    },
-                  ]}
-                >
-                  <Text style={[styles.currencyLabel, { color: currency === c ? colors.primaryForeground : colors.mutedForeground }]}>
-                    {c}
-                  </Text>
-                </Pressable>
-              ))}
-            </ScrollView>
           </Field>
         </Section>
 

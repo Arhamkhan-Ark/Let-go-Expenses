@@ -54,16 +54,7 @@ export default function DashboardScreen() {
   const [showAdd, setShowAdd] = useState(false);
   const [showSavings, setShowSavings] = useState(false);
 
-  const currencySymbol =
-    profile.currency === "INR"
-      ? "₹"
-      : profile.currency === "USD"
-      ? "$"
-      : profile.currency === "EUR"
-      ? "€"
-      : profile.currency === "GBP"
-      ? "£"
-      : profile.currency;
+  const currencySymbol = "₹";
 
   const recentExpenses = expenses.slice(0, 5);
 

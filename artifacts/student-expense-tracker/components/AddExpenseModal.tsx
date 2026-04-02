@@ -41,16 +41,7 @@ export function AddExpenseModal({ visible, onClose }: AddExpenseModalProps) {
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState<Category>("food");
 
-  const currencySymbol =
-    profile.currency === "INR"
-      ? "₹"
-      : profile.currency === "USD"
-      ? "$"
-      : profile.currency === "EUR"
-      ? "€"
-      : profile.currency === "GBP"
-      ? "£"
-      : profile.currency;
+  const currencySymbol = "₹";
 
   function handleAdd() {
     const parsed = parseFloat(amount);

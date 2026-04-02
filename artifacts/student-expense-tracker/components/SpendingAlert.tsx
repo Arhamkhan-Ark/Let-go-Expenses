@@ -115,7 +115,7 @@ export function SpendingAlert({
   const iconColor = type === "monthly" ? colors.destructive : colors.warning;
   const iconName = type === "monthly" ? "alert-octagon" : "alert-triangle";
 
-  const currencySymbol = currency === "INR" ? "₹" : currency === "USD" ? "$" : currency === "EUR" ? "€" : currency === "GBP" ? "£" : currency;
+  const currencySymbol = "₹";
 
   return (
     <Modal
