@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import React, { useRef, useState } from "react";
+import React from "react";
 import {
   Alert,
   Platform,
@@ -46,9 +46,10 @@ interface ExpenseCardProps {
   expense: Expense;
   currencySymbol: string;
   index: number;
+  onEdit: () => void;
 }
 
-export function ExpenseCard({ expense, currencySymbol, index }: ExpenseCardProps) {
+export function ExpenseCard({ expense, currencySymbol, index, onEdit }: ExpenseCardProps) {
   const colors = useColors();
   const { deleteExpense } = useExpenses();
   const scale = useSharedValue(1);
@@ -57,8 +58,8 @@ export function ExpenseCard({ expense, currencySymbol, index }: ExpenseCardProps
   const catIcon = CATEGORY_ICONS[expense.category] || "circle";
 
   const date = new Date(expense.date);
-  const dateStr = date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  const timeStr = date.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+  const dateStr = date.toLocaleDateString("en-IN", { month: "short", day: "numeric" });
+  const timeStr = date.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
 
   const handleDelete = () => {
     if (Platform.OS === "web") {
@@ -78,6 +79,13 @@ export function ExpenseCard({ expense, currencySymbol, index }: ExpenseCardProps
     ]);
   };
 
+  const handleEdit = () => {
+    if (Platform.OS !== "web") {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }
+    onEdit();
+  };
+
   const animStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
   }));
@@ -89,13 +97,7 @@ export function ExpenseCard({ expense, currencySymbol, index }: ExpenseCardProps
       style={animStyle}
     >
       <Pressable
-        onLongPress={() => {
-          if (Platform.OS !== "web") {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-          }
-          handleDelete();
-        }}
-        onPressIn={() => { scale.value = withSpring(0.97); }}
+        onPressIn={() => { scale.value = withSpring(0.98); }}
         onPressOut={() => { scale.value = withSpring(1); }}
         style={[
           styles.card,
@@ -122,6 +124,23 @@ export function ExpenseCard({ expense, currencySymbol, index }: ExpenseCardProps
         <Text style={[styles.amount, { color: colors.foreground }]}>
           {currencySymbol}{expense.amount.toFixed(2)}
         </Text>
+
+        <View style={styles.actions}>
+          <Pressable
+            onPress={handleEdit}
+            hitSlop={8}
+            style={[styles.actionBtn, { backgroundColor: colors.primary + "15", borderRadius: colors.radius - 4 }]}
+          >
+            <Feather name="edit-2" size={14} color={colors.primary} />
+          </Pressable>
+          <Pressable
+            onPress={handleDelete}
+            hitSlop={8}
+            style={[styles.actionBtn, { backgroundColor: colors.destructive + "15", borderRadius: colors.radius - 4 }]}
+          >
+            <Feather name="trash-2" size={14} color={colors.destructive} />
+          </Pressable>
+        </View>
       </Pressable>
     </Animated.View>
   );
@@ -134,7 +153,7 @@ const styles = StyleSheet.create({
     padding: 14,
     marginBottom: 8,
     borderWidth: 1,
-    gap: 12,
+    gap: 10,
   },
   iconBox: {
     width: 44,
@@ -155,7 +174,17 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_400Regular",
   },
   amount: {
-    fontSize: 16,
+    fontSize: 15,
     fontFamily: "Inter_600SemiBold",
+  },
+  actions: {
+    flexDirection: "row",
+    gap: 6,
+  },
+  actionBtn: {
+    width: 32,
+    height: 32,
+    justifyContent: "center",
+    alignItems: "center",
   },
 });

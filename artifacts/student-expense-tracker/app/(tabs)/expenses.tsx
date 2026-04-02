@@ -36,6 +36,7 @@ export default function ExpensesScreen() {
   const [search, setSearch] = useState("");
   const [filterCat, setFilterCat] = useState<Category | "all">("all");
   const [showAdd, setShowAdd] = useState(false);
+  const [editingExpense, setEditingExpense] = useState<Expense | undefined>(undefined);
 
   const currencySymbol = "₹";
 
@@ -141,7 +142,12 @@ export default function ExpensesScreen() {
           </View>
         )}
         renderItem={({ item, index }) => (
-          <ExpenseCard expense={item} currencySymbol={currencySymbol} index={index} />
+          <ExpenseCard
+            expense={item}
+            currencySymbol={currencySymbol}
+            index={index}
+            onEdit={() => setEditingExpense(item)}
+          />
         )}
       />
 
@@ -153,6 +159,11 @@ export default function ExpensesScreen() {
       </Pressable>
 
       <AddExpenseModal visible={showAdd} onClose={() => setShowAdd(false)} />
+      <AddExpenseModal
+        visible={!!editingExpense}
+        expense={editingExpense}
+        onClose={() => setEditingExpense(undefined)}
+      />
     </View>
   );
 }

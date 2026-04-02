@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Modal,
   Platform,
@@ -13,7 +13,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Category, useExpenses } from "@/context/ExpenseContext";
+import { Category, Expense, useExpenses } from "@/context/ExpenseContext";
 import { useColors } from "@/hooks/useColors";
 
 const CATEGORIES: { key: Category; label: string; icon: string }[] = [
@@ -30,37 +30,55 @@ const CATEGORIES: { key: Category; label: string; icon: string }[] = [
 interface AddExpenseModalProps {
   visible: boolean;
   onClose: () => void;
+  expense?: Expense;
 }
 
-export function AddExpenseModal({ visible, onClose }: AddExpenseModalProps) {
+export function AddExpenseModal({ visible, onClose, expense }: AddExpenseModalProps) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { addExpense, profile } = useExpenses();
+  const { addExpense, editExpense } = useExpenses();
+
+  const isEditing = !!expense;
 
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState<Category>("food");
 
-  const currencySymbol = "₹";
+  useEffect(() => {
+    if (visible) {
+      if (expense) {
+        setAmount(expense.amount.toString());
+        setDescription(expense.description);
+        setCategory(expense.category);
+      } else {
+        setAmount("");
+        setDescription("");
+        setCategory("food");
+      }
+    }
+  }, [visible, expense]);
 
-  function handleAdd() {
+  function handleSave() {
     const parsed = parseFloat(amount);
     if (isNaN(parsed) || parsed <= 0) return;
 
-    addExpense({
+    const data = {
       amount: parsed,
       category,
       description: description.trim() || CATEGORIES.find((c) => c.key === category)?.label || "Expense",
-      date: new Date().toISOString(),
-    });
+      date: isEditing ? expense!.date : new Date().toISOString(),
+    };
+
+    if (isEditing) {
+      editExpense(expense!.id, data);
+    } else {
+      addExpense(data);
+    }
 
     if (Platform.OS !== "web") {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     }
 
-    setAmount("");
-    setDescription("");
-    setCategory("food");
     onClose();
   }
 
@@ -88,14 +106,16 @@ export function AddExpenseModal({ visible, onClose }: AddExpenseModalProps) {
           <View style={[styles.handle, { backgroundColor: colors.border }]} />
 
           <View style={styles.header}>
-            <Text style={[styles.title, { color: colors.foreground }]}>Add Expense</Text>
+            <Text style={[styles.title, { color: colors.foreground }]}>
+              {isEditing ? "Edit Expense" : "Add Expense"}
+            </Text>
             <Pressable onPress={onClose} hitSlop={16}>
               <Feather name="x" size={22} color={colors.mutedForeground} />
             </Pressable>
           </View>
 
           <View style={[styles.amountRow, { borderBottomColor: colors.border }]}>
-            <Text style={[styles.currencySymbol, { color: colors.primary }]}>{currencySymbol}</Text>
+            <Text style={[styles.currencySymbol, { color: colors.primary }]}>₹</Text>
             <TextInput
               style={[styles.amountInput, { color: colors.foreground }]}
               placeholder="0.00"
@@ -163,7 +183,7 @@ export function AddExpenseModal({ visible, onClose }: AddExpenseModalProps) {
           </ScrollView>
 
           <Pressable
-            onPress={handleAdd}
+            onPress={handleSave}
             disabled={!isValid}
             style={[
               styles.addBtn,
@@ -173,8 +193,13 @@ export function AddExpenseModal({ visible, onClose }: AddExpenseModalProps) {
               },
             ]}
           >
+            <Feather
+              name={isEditing ? "check" : "plus"}
+              size={18}
+              color={isValid ? colors.primaryForeground : colors.mutedForeground}
+            />
             <Text style={[styles.addBtnText, { color: isValid ? colors.primaryForeground : colors.mutedForeground }]}>
-              Add Expense
+              {isEditing ? "Save Changes" : "Add Expense"}
             </Text>
           </Pressable>
         </View>
@@ -263,8 +288,11 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_500Medium",
   },
   addBtn: {
-    paddingVertical: 16,
+    flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 16,
   },
   addBtnText: {
     fontSize: 16,

@@ -45,6 +45,7 @@ interface ExpenseContextValue {
   profile: UserProfile;
   alertState: SpendingAlert;
   addExpense: (expense: Omit<Expense, "id" | "createdAt">) => void;
+  editExpense: (id: string, updates: Omit<Expense, "id" | "createdAt">) => void;
   deleteExpense: (id: string) => void;
   updateProfile: (updates: Partial<UserProfile>) => void;
   dismissAlert: () => void;
@@ -189,6 +190,15 @@ export function ExpenseProvider({ children }: { children: React.ReactNode }) {
     [expenses, profile.weeklyLimit, profile.monthlyLimit, currentWeekKey, currentMonthKey]
   );
 
+  const editExpense = useCallback(
+    (id: string, updates: Omit<Expense, "id" | "createdAt">) => {
+      setExpenses((prev) =>
+        prev.map((e) => (e.id === id ? { ...e, ...updates } : e))
+      );
+    },
+    []
+  );
+
   const deleteExpense = useCallback((id: string) => {
     setExpenses((prev) => prev.filter((e) => e.id !== id));
   }, []);
@@ -217,6 +227,7 @@ export function ExpenseProvider({ children }: { children: React.ReactNode }) {
         profile,
         alertState,
         addExpense,
+        editExpense,
         deleteExpense,
         updateProfile,
         dismissAlert,
