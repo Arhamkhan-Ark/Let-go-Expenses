@@ -59,14 +59,14 @@ interface ExpenseContextValue {
 
 const defaultProfile: UserProfile = {
   name: "Student",
-  currency: "USD",
-  weeklyLimit: 200,
-  monthlyLimit: 800,
+  currency: "INR",
+  weeklyLimit: 2000,
+  monthlyLimit: 8000,
   parentCode: "",
   isPro: false,
   customAdvice: "",
   savings: 0,
-  savingsGoal: 1000,
+  savingsGoal: 10000,
   savingsGoalName: "Emergency Fund",
 };
 

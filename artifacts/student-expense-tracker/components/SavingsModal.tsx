@@ -30,7 +30,7 @@ export function SavingsModal({ visible, onClose }: SavingsModalProps) {
   const [amount, setAmount] = useState("");
 
   const currencySymbol =
-    profile.currency === "USD" ? "$" : profile.currency === "EUR" ? "€" : profile.currency === "GBP" ? "£" : profile.currency;
+    profile.currency === "INR" ? "₹" : profile.currency === "USD" ? "$" : profile.currency === "EUR" ? "€" : profile.currency === "GBP" ? "£" : profile.currency;
 
   const progress = Math.min(profile.savings / Math.max(1, profile.savingsGoal), 1);
 

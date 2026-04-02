@@ -55,7 +55,9 @@ export default function DashboardScreen() {
   const [showSavings, setShowSavings] = useState(false);
 
   const currencySymbol =
-    profile.currency === "USD"
+    profile.currency === "INR"
+      ? "₹"
+      : profile.currency === "USD"
       ? "$"
       : profile.currency === "EUR"
       ? "€"

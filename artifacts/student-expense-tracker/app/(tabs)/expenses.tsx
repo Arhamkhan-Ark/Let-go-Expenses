@@ -38,7 +38,7 @@ export default function ExpensesScreen() {
   const [showAdd, setShowAdd] = useState(false);
 
   const currencySymbol =
-    profile.currency === "USD" ? "$" : profile.currency === "EUR" ? "€" : profile.currency === "GBP" ? "£" : profile.currency;
+    profile.currency === "INR" ? "₹" : profile.currency === "USD" ? "$" : profile.currency === "EUR" ? "€" : profile.currency === "GBP" ? "£" : profile.currency;
 
   const isWeb = Platform.OS === "web";
   const topPad = isWeb ? 67 : insets.top;

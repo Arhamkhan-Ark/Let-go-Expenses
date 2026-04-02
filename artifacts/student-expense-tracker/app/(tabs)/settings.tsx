@@ -17,7 +17,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useExpenses } from "@/context/ExpenseContext";
 import { useColors } from "@/hooks/useColors";
 
-const CURRENCIES = ["USD", "EUR", "GBP", "INR", "PKR", "AED", "SAR"];
+const CURRENCIES = ["INR", "USD", "EUR", "GBP", "PKR", "AED", "SAR"];
 
 export default function SettingsScreen() {
   const colors = useColors();
@@ -27,6 +27,7 @@ export default function SettingsScreen() {
   const [name, setName] = useState(profile.name);
   const [weeklyLimit, setWeeklyLimit] = useState(profile.weeklyLimit.toString());
   const [monthlyLimit, setMonthlyLimit] = useState(profile.monthlyLimit.toString());
+
   const [currency, setCurrency] = useState(profile.currency);
   const [customAdvice, setCustomAdvice] = useState(profile.customAdvice);
   const [savingsGoalName, setSavingsGoalName] = useState(profile.savingsGoalName);

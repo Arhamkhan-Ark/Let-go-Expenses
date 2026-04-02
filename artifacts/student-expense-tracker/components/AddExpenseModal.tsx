@@ -42,7 +42,9 @@ export function AddExpenseModal({ visible, onClose }: AddExpenseModalProps) {
   const [category, setCategory] = useState<Category>("food");
 
   const currencySymbol =
-    profile.currency === "USD"
+    profile.currency === "INR"
+      ? "₹"
+      : profile.currency === "USD"
       ? "$"
       : profile.currency === "EUR"
       ? "€"
