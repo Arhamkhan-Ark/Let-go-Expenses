@@ -1,0 +1,27 @@
+kind = "mobile"
+previewPath = "/"
+title = "Student Expense Tracker"
+version = "1.0.0"
+id = "artifacts/student-expense-tracker"
+router = "expo-domain"
+
+[[integratedSkills]]
+name = "expo"
+version = "1.0.0"
+
+[[services]]
+ensurePreviewReachable = "/status"
+name = "expo"
+paths = [ "/" ]
+localPort = 18550
+
+[services.development]
+run = "pnpm --filter @workspace/student-expense-tracker run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/student-expense-tracker", "run", "build" ]
+run = [ "pnpm", "--filter", "@workspace/student-expense-tracker", "run", "serve" ]
+
+[services.env]
+PORT = "18550"
+BASE_PATH = "/"

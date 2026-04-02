@@ -1,0 +1,8 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "obm5EUNGGGCl7R5Gj578I"
+uri = "file://artifacts/student-expense-tracker/assets/images/icon.png"
+type = "image"
+title = "student expense tracker app icon"
