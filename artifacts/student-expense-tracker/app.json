@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "Student Expense Tracker",
-    "slug": "student-expense-tracker",
+    "name": "Let go Expenses",
+    "slug": "letgoexpenses",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "student-expense-tracker",
+    "scheme": "letgoexpenses",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "splash": {
@@ -14,9 +14,12 @@
       "backgroundColor": "#4f46e5"
     },
     "ios": {
-      "supportsTablet": false
+      "supportsTablet": false,
+      "bundleIdentifier": "com.letgoexpenses.app"
     },
-    "android": {},
+    "android": {
+      "package": "com.letgoexpenses.app"
+    },
     "web": {
       "favicon": "./assets/images/icon.png"
     },
