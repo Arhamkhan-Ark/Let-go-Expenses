@@ -1,7 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Platform,
   Pressable,
@@ -12,8 +12,11 @@ import {
 } from "react-native";
 import Animated, {
   FadeIn,
+  FadeInDown,
   useAnimatedStyle,
   useSharedValue,
+  withDelay,
+  withRepeat,
   withSequence,
   withTiming,
 } from "react-native-reanimated";
@@ -28,6 +31,73 @@ interface PinLockProps {
 }
 
 type SetupStep = "create" | "confirm";
+
+const TAGLINES = [
+  "Track. Save. Flex.",
+  "Built for school & college students",
+  "Your money, your moves",
+  "Chai, fees, fun — all sorted",
+  "Spend smart, stress less",
+];
+
+const FLOATING: { e: string; top: string; left?: string; right?: string; size: number; opacity: number; delay: number }[] = [
+  { e: "₹", top: "6%", left: "8%", size: 38, opacity: 0.18, delay: 0 },
+  { e: "💸", top: "11%", right: "10%", size: 30, opacity: 0.28, delay: 300 },
+  { e: "🪙", top: "26%", left: "6%", size: 30, opacity: 0.22, delay: 600 },
+  { e: "✨", top: "20%", right: "18%", size: 22, opacity: 0.4, delay: 200 },
+  { e: "🎓", top: "60%", left: "-2%", size: 44, opacity: 0.14, delay: 800 },
+  { e: "📚", top: "66%", right: "-2%", size: 38, opacity: 0.16, delay: 400 },
+  { e: "☕", top: "82%", left: "10%", size: 26, opacity: 0.22, delay: 700 },
+  { e: "💰", top: "86%", right: "12%", size: 28, opacity: 0.2, delay: 100 },
+];
+
+function FloatingEmoji({
+  emoji,
+  size,
+  opacity,
+  delay,
+  style,
+}: {
+  emoji: string;
+  size: number;
+  opacity: number;
+  delay: number;
+  style: any;
+}) {
+  const y = useSharedValue(0);
+
+  useEffect(() => {
+    y.value = withDelay(
+      delay,
+      withRepeat(
+        withSequence(
+          withTiming(-8, { duration: 2200 }),
+          withTiming(0, { duration: 2200 })
+        ),
+        -1,
+        false
+      )
+    );
+  }, [delay, y]);
+
+  const animStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: y.value }],
+  }));
+
+  return (
+    <Animated.Text
+      pointerEvents="none"
+      style={[
+        styles.floatEmoji,
+        style,
+        { fontSize: size, opacity },
+        animStyle,
+      ]}
+    >
+      {emoji}
+    </Animated.Text>
+  );
+}
 
 function formatRemaining(ms: number) {
   const total = Math.max(0, Math.ceil(ms / 1000));
@@ -59,16 +129,15 @@ export function PinLock({ api }: PinLockProps) {
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
 
+  const tagline = useMemo(() => TAGLINES[Math.floor(Math.random() * TAGLINES.length)], []);
   const shake = useSharedValue(0);
 
-  // Tick during lockout for live countdown
   useEffect(() => {
     if (api.status !== "lockedOut") return;
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, [api.status]);
 
-  // Reset transient state when status changes (e.g., after lockout ends)
   useEffect(() => {
     setInput("");
     setError(null);
@@ -119,7 +188,6 @@ export function PinLock({ api }: PinLockProps) {
       } else {
         notify(Haptics.NotificationFeedbackType.Error);
         triggerShake();
-        const left = Math.max(0, MAX_ATTEMPTS - 1 - 0); // not used; we read api after re-render
         setError("Wrong PIN. Try again.");
         setTimeout(() => setInput(""), 250);
       }
@@ -134,7 +202,6 @@ export function PinLock({ api }: PinLockProps) {
     const next = input + d;
     setInput(next);
     if (next.length === PIN_LENGTH) {
-      // small delay so the last dot fills before we react
       setTimeout(() => handleComplete(next), 120);
     }
   };
@@ -151,62 +218,116 @@ export function PinLock({ api }: PinLockProps) {
     transform: [{ translateX: shake.value }],
   }));
 
-  // Headings
-  let title = "Welcome back";
-  let subtitle = "Enter your 4-digit PIN to continue";
-  let icon: keyof typeof Feather.glyphMap = "lock";
+  let cardTitle = "Welcome back";
+  let cardSubtitle = "Enter your 4-digit PIN";
+  let stepIcon: keyof typeof Feather.glyphMap = "lock";
 
   if (api.status === "setup") {
     if (setupStep === "create") {
-      title = "Set your PIN";
-      subtitle = "Choose 4 digits to lock your money diary";
-      icon = "shield";
+      cardTitle = "Set your PIN";
+      cardSubtitle = "Pick 4 digits to lock your money diary";
+      stepIcon = "shield";
     } else {
-      title = "Confirm PIN";
-      subtitle = "Enter the same 4 digits again";
-      icon = "check-circle";
+      cardTitle = "Confirm PIN";
+      cardSubtitle = "Type the same 4 digits again";
+      stepIcon = "check-circle";
     }
   }
 
   if (api.status === "lockedOut") {
-    title = "Too many tries";
-    icon = "alert-octagon";
+    cardTitle = "Slow down 🔥";
     const next = LOCK_DURATIONS_SECONDS[Math.min(api.lockLevel, LOCK_DURATIONS_SECONDS.length - 1)];
-    subtitle = `Cool off, then try again. Next lockout: ${Math.round(next / 60)} min`;
+    cardSubtitle = `Too many wrong tries. Next lockout: ${Math.round(next / 60)} min`;
+    stepIcon = "alert-octagon";
   }
 
   const heroGradient = isDark
-    ? (["#1e1b4b", "#312e81", "#0f0f1a"] as const)
-    : (["#a5b4fc", "#818cf8", "#c7d2fe"] as const);
+    ? (["#0f0f1a", "#1e1b4b", "#581c87", "#7c2d12"] as const)
+    : (["#fbcfe8", "#c4b5fd", "#a5b4fc", "#fde68a"] as const);
 
   const onColor = isDark ? "#ffffff" : "#1e1b4b";
-  const onSub = isDark ? "rgba(255,255,255,0.7)" : "rgba(30,27,75,0.7)";
+  const onSub = isDark ? "rgba(255,255,255,0.72)" : "rgba(30,27,75,0.72)";
 
   const lockedOut = api.status === "lockedOut";
   const remainingMs = lockedOut ? Math.max(0, api.lockUntil - now) : 0;
 
   const dotActiveColor = lockedOut ? "#fca5a5" : isDark ? "#ffffff" : "#1e1b4b";
-  const dotInactiveColor = isDark ? "rgba(255,255,255,0.25)" : "rgba(30,27,75,0.2)";
+  const dotInactiveColor = isDark ? "rgba(255,255,255,0.25)" : "rgba(30,27,75,0.22)";
 
   const showAttemptsLeft =
     api.status === "locked" && api.attemptsLeft < MAX_ATTEMPTS && api.attemptsLeft > 0 && !!error;
+
+  const cardBg = isDark ? "rgba(15, 15, 26, 0.55)" : "rgba(255, 255, 255, 0.55)";
+  const cardBorder = isDark ? "rgba(255, 255, 255, 0.12)" : "rgba(255, 255, 255, 0.7)";
+  const keyBg = isDark ? "rgba(255,255,255,0.10)" : "rgba(255,255,255,0.65)";
+  const keyBgPressed = isDark ? "rgba(255,255,255,0.22)" : "rgba(255,255,255,0.95)";
 
   return (
     <LinearGradient
       colors={heroGradient}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
-      style={[styles.root, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}
+      style={[
+        styles.root,
+        { paddingTop: insets.top + 18, paddingBottom: insets.bottom + 16 },
+      ]}
     >
-      <Animated.View entering={FadeIn.duration(400)} style={styles.top}>
-        <View style={[styles.iconCircle, { backgroundColor: isDark ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.55)" }]}>
-          <Feather name={icon} size={28} color={onColor} />
+      {FLOATING.map((f, i) => (
+        <FloatingEmoji
+          key={i}
+          emoji={f.e}
+          size={f.size}
+          opacity={f.opacity}
+          delay={f.delay}
+          style={{
+            top: f.top,
+            ...(f.left ? { left: f.left } : {}),
+            ...(f.right ? { right: f.right } : {}),
+          }}
+        />
+      ))}
+
+      <Animated.View entering={FadeInDown.duration(500)} style={styles.brandBlock}>
+        <View style={styles.brandRow}>
+          <Text style={styles.brandEmoji}>💸</Text>
+          <Text style={[styles.brandName, { color: onColor }]}>Paisa Diary</Text>
+          <Text style={styles.brandEmoji}>✨</Text>
         </View>
-        <Text style={[styles.title, { color: onColor }]}>{title}</Text>
-        <Text style={[styles.subtitle, { color: onSub }]}>{subtitle}</Text>
+        <View style={[styles.taglinePill, { backgroundColor: isDark ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.5)" }]}>
+          <Text style={styles.taglineEmoji}>🎒</Text>
+          <Text style={[styles.taglineText, { color: onColor }]}>{tagline}</Text>
+        </View>
       </Animated.View>
 
-      <View style={styles.middle}>
+      <Animated.View
+        entering={FadeIn.delay(150).duration(500)}
+        style={[
+          styles.card,
+          { backgroundColor: cardBg, borderColor: cardBorder },
+        ]}
+      >
+        <View
+          style={[
+            styles.stepIconCircle,
+            {
+              backgroundColor: lockedOut
+                ? "rgba(239, 68, 68, 0.2)"
+                : isDark
+                ? "rgba(255,255,255,0.12)"
+                : "rgba(255,255,255,0.65)",
+            },
+          ]}
+        >
+          <Feather
+            name={stepIcon}
+            size={22}
+            color={lockedOut ? "#fca5a5" : onColor}
+          />
+        </View>
+
+        <Text style={[styles.cardTitle, { color: onColor }]}>{cardTitle}</Text>
+        <Text style={[styles.cardSubtitle, { color: onSub }]}>{cardSubtitle}</Text>
+
         <Animated.View style={[styles.dotsRow, animStyle]}>
           {Array.from({ length: PIN_LENGTH }).map((_, i) => {
             const filled = i < input.length;
@@ -218,6 +339,7 @@ export function PinLock({ api }: PinLockProps) {
                   {
                     backgroundColor: filled ? dotActiveColor : "transparent",
                     borderColor: filled ? dotActiveColor : dotInactiveColor,
+                    transform: [{ scale: filled ? 1.1 : 1 }],
                   },
                 ]}
               />
@@ -234,15 +356,18 @@ export function PinLock({ api }: PinLockProps) {
               Locked for your security
             </Text>
           </View>
-        ) : error ? (
-          <Text style={[styles.errorText, { color: "#fca5a5" }]}>
-            {error}
+        ) : (
+          <Text
+            style={[
+              styles.errorText,
+              { color: error ? "#fca5a5" : "transparent" },
+            ]}
+          >
+            {error || " "}
             {showAttemptsLeft ? `  •  ${api.attemptsLeft} left` : ""}
           </Text>
-        ) : (
-          <Text style={[styles.errorText, { color: "transparent" }]}> </Text>
         )}
-      </View>
+      </Animated.View>
 
       <View style={styles.keypad}>
         {[
@@ -263,6 +388,7 @@ export function PinLock({ api }: PinLockProps) {
                       styles.key,
                       styles.keyBackspace,
                       pressed && { opacity: 0.5 },
+                      lockedOut && { opacity: 0.3 },
                     ]}
                     disabled={lockedOut}
                   >
@@ -277,10 +403,8 @@ export function PinLock({ api }: PinLockProps) {
                   style={({ pressed }) => [
                     styles.key,
                     {
-                      backgroundColor: isDark ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.55)",
-                    },
-                    pressed && {
-                      backgroundColor: isDark ? "rgba(255,255,255,0.18)" : "rgba(255,255,255,0.85)",
+                      backgroundColor: pressed ? keyBgPressed : keyBg,
+                      borderColor: isDark ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.7)",
                     },
                     lockedOut && { opacity: 0.4 },
                   ]}
@@ -295,7 +419,7 @@ export function PinLock({ api }: PinLockProps) {
       </View>
 
       <Text style={[styles.footer, { color: onSub }]}>
-        🔒 Your PIN stays on this device
+        🔒 Your PIN stays only on this device
       </Text>
     </LinearGradient>
   );
@@ -304,42 +428,85 @@ export function PinLock({ api }: PinLockProps) {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    paddingHorizontal: 28,
+    paddingHorizontal: 22,
     justifyContent: "space-between",
   },
-  top: {
-    alignItems: "center",
-    marginTop: 12,
+  floatEmoji: {
+    position: "absolute",
   },
-  iconCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    justifyContent: "center",
+  brandBlock: {
     alignItems: "center",
-    marginBottom: 16,
+    marginTop: 4,
   },
-  title: {
-    fontSize: 24,
+  brandRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  brandEmoji: {
+    fontSize: 22,
+  },
+  brandName: {
+    fontSize: 26,
     fontFamily: "Inter_700Bold",
     letterSpacing: -0.4,
-    textAlign: "center",
   },
-  subtitle: {
-    fontSize: 13,
-    fontFamily: "Inter_500Medium",
-    marginTop: 6,
-    textAlign: "center",
-    paddingHorizontal: 8,
-    lineHeight: 18,
-  },
-  middle: {
+  taglinePill: {
+    flexDirection: "row",
     alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    marginTop: 10,
+  },
+  taglineEmoji: {
+    fontSize: 12,
+  },
+  taglineText: {
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
+    letterSpacing: 0.2,
+  },
+  card: {
+    borderRadius: 24,
+    borderWidth: 1,
+    paddingHorizontal: 20,
+    paddingVertical: 22,
+    alignItems: "center",
+    shadowColor: "#1e1b4b",
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.25,
+    shadowRadius: 24,
+    elevation: 14,
+  },
+  stepIconCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 12,
+  },
+  cardTitle: {
+    fontSize: 20,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: -0.3,
+    textAlign: "center",
+  },
+  cardSubtitle: {
+    fontSize: 12,
+    fontFamily: "Inter_500Medium",
+    marginTop: 4,
+    textAlign: "center",
+    paddingHorizontal: 4,
+    lineHeight: 17,
   },
   dotsRow: {
     flexDirection: "row",
     gap: 18,
-    marginBottom: 18,
+    marginTop: 20,
+    marginBottom: 12,
   },
   dot: {
     width: 16,
@@ -348,9 +515,9 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
   },
   errorText: {
-    fontSize: 13,
+    fontSize: 12,
     fontFamily: "Inter_600SemiBold",
-    minHeight: 18,
+    minHeight: 16,
     textAlign: "center",
   },
   lockoutBox: {
@@ -358,15 +525,15 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   countdown: {
-    fontSize: 44,
+    fontSize: 38,
     fontFamily: "Inter_700Bold",
     letterSpacing: 1,
     fontVariant: ["tabular-nums"],
   },
   lockoutSub: {
-    fontSize: 12,
+    fontSize: 11,
     fontFamily: "Inter_500Medium",
-    marginTop: 4,
+    marginTop: 2,
   },
   keypad: {
     gap: 10,
@@ -377,18 +544,21 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   key: {
-    width: 70,
-    height: 70,
-    borderRadius: 35,
+    width: 68,
+    height: 68,
+    borderRadius: 34,
     justifyContent: "center",
     alignItems: "center",
+    borderWidth: 1,
   },
   keyBackspace: {
     backgroundColor: "transparent",
+    borderColor: "transparent",
+    borderWidth: 0,
   },
   keyPlaceholder: {
-    width: 70,
-    height: 70,
+    width: 68,
+    height: 68,
   },
   keyText: {
     fontSize: 26,
