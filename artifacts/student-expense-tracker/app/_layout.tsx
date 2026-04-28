@@ -17,8 +17,10 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { PinLock } from "@/components/PinLock";
 import { ExpenseProvider } from "@/context/ExpenseContext";
 import { usePinLock } from "@/hooks/usePinLock";
+import { installNotificationHandler } from "@/lib/notify";
 
 SplashScreen.preventAutoHideAsync();
+installNotificationHandler();
 
 const queryClient = new QueryClient();
 
@@ -33,6 +35,10 @@ function RootLayoutNav() {
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen
+        name="parent"
+        options={{ headerShown: false, presentation: "modal", animation: "slide_from_bottom" }}
+      />
     </Stack>
   );
 }

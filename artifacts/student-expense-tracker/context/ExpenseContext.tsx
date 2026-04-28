@@ -1,6 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 
+import { sendLocalNotification } from "@/lib/notify";
+
 export type Category =
   | "food"
   | "rent"
@@ -35,6 +37,8 @@ export interface UserProfile {
   savings: number;
   savingsGoal: number;
   savingsGoalName: string;
+  parentLinkedAt: number;
+  parentNotificationsEnabled: boolean;
 }
 
 export interface SpendingAlert {
@@ -42,6 +46,8 @@ export interface SpendingAlert {
   shown: boolean;
   weekKey: string;
   monthKey: string;
+  parentNotifiedWeek: string;
+  parentNotifiedMonth: string;
 }
 
 interface ExpenseContextValue {
@@ -61,6 +67,9 @@ interface ExpenseContextValue {
   recentPayees: string[];
   addToSavings: (amount: number) => void;
   generateParentCode: () => void;
+  linkParent: () => void;
+  unlinkParent: () => void;
+  setParentNotifications: (enabled: boolean) => void;
 }
 
 const defaultProfile: UserProfile = {
@@ -74,6 +83,8 @@ const defaultProfile: UserProfile = {
   savings: 0,
   savingsGoal: 10000,
   savingsGoalName: "Emergency Fund",
+  parentLinkedAt: 0,
+  parentNotificationsEnabled: false,
 };
 
 const defaultAlert: SpendingAlert = {
@@ -81,6 +92,8 @@ const defaultAlert: SpendingAlert = {
   shown: false,
   weekKey: "",
   monthKey: "",
+  parentNotifiedWeek: "",
+  parentNotifiedMonth: "",
 };
 
 const ExpenseContext = createContext<ExpenseContextValue | null>(null);
@@ -115,8 +128,8 @@ export function ExpenseProvider({ children }: { children: React.ReactNode }) {
           AsyncStorage.getItem("alertState"),
         ]);
         if (expData) setExpenses(JSON.parse(expData));
-        if (profData) setProfile(JSON.parse(profData));
-        if (alertData) setAlertState(JSON.parse(alertData));
+        if (profData) setProfile({ ...defaultProfile, ...JSON.parse(profData) });
+        if (alertData) setAlertState({ ...defaultAlert, ...JSON.parse(alertData) });
       } catch (_) {}
       setLoaded(true);
     }
@@ -183,16 +196,70 @@ export function ExpenseProvider({ children }: { children: React.ReactNode }) {
             .filter((e) => getMonthKey(new Date(e.date)) === currentMonthKey)
             .reduce((s, e) => s + e.amount, 0) + expense.amount;
 
-        if (newMonthlyTotal > profile.monthlyLimit && prev.monthKey !== currentMonthKey) {
-          return { type: "monthly", shown: true, weekKey: prev.weekKey, monthKey: currentMonthKey };
+        const monthBreached = newMonthlyTotal > profile.monthlyLimit;
+        const weekBreached = newWeeklyTotal > profile.weeklyLimit;
+
+        const parentOn = profile.parentLinkedAt > 0 && profile.parentNotificationsEnabled;
+        let nextParentNotifiedWeek = prev.parentNotifiedWeek;
+        let nextParentNotifiedMonth = prev.parentNotifiedMonth;
+
+        if (parentOn && monthBreached && prev.parentNotifiedMonth !== currentMonthKey) {
+          nextParentNotifiedMonth = currentMonthKey;
+          sendLocalNotification(
+            "Monthly limit crossed",
+            `${profile.name || "Your child"} spent ₹${newMonthlyTotal.toFixed(0)} this month — over the ₹${profile.monthlyLimit} cap.`
+          ).catch(() => {});
+        } else if (parentOn && weekBreached && prev.parentNotifiedWeek !== currentWeekKey) {
+          nextParentNotifiedWeek = currentWeekKey;
+          sendLocalNotification(
+            "Weekly limit crossed",
+            `${profile.name || "Your child"} spent ₹${newWeeklyTotal.toFixed(0)} this week — over the ₹${profile.weeklyLimit} cap.`
+          ).catch(() => {});
         }
-        if (newWeeklyTotal > profile.weeklyLimit && prev.weekKey !== currentWeekKey) {
-          return { type: "weekly", shown: true, weekKey: currentWeekKey, monthKey: prev.monthKey };
+
+        if (monthBreached && prev.monthKey !== currentMonthKey) {
+          return {
+            type: "monthly",
+            shown: true,
+            weekKey: prev.weekKey,
+            monthKey: currentMonthKey,
+            parentNotifiedWeek: nextParentNotifiedWeek,
+            parentNotifiedMonth: nextParentNotifiedMonth,
+          };
+        }
+        if (weekBreached && prev.weekKey !== currentWeekKey) {
+          return {
+            type: "weekly",
+            shown: true,
+            weekKey: currentWeekKey,
+            monthKey: prev.monthKey,
+            parentNotifiedWeek: nextParentNotifiedWeek,
+            parentNotifiedMonth: nextParentNotifiedMonth,
+          };
+        }
+        if (
+          nextParentNotifiedWeek !== prev.parentNotifiedWeek ||
+          nextParentNotifiedMonth !== prev.parentNotifiedMonth
+        ) {
+          return {
+            ...prev,
+            parentNotifiedWeek: nextParentNotifiedWeek,
+            parentNotifiedMonth: nextParentNotifiedMonth,
+          };
         }
         return prev;
       });
     },
-    [expenses, profile.weeklyLimit, profile.monthlyLimit, currentWeekKey, currentMonthKey]
+    [
+      expenses,
+      profile.weeklyLimit,
+      profile.monthlyLimit,
+      profile.parentLinkedAt,
+      profile.parentNotificationsEnabled,
+      profile.name,
+      currentWeekKey,
+      currentMonthKey,
+    ]
   );
 
   const editExpense = useCallback(
@@ -223,6 +290,22 @@ export function ExpenseProvider({ children }: { children: React.ReactNode }) {
   const generateParentCode = useCallback(() => {
     const code = generateCode();
     setProfile((prev) => ({ ...prev, parentCode: code }));
+  }, []);
+
+  const linkParent = useCallback(() => {
+    setProfile((prev) => ({ ...prev, parentLinkedAt: Date.now() }));
+  }, []);
+
+  const unlinkParent = useCallback(() => {
+    setProfile((prev) => ({
+      ...prev,
+      parentLinkedAt: 0,
+      parentNotificationsEnabled: false,
+    }));
+  }, []);
+
+  const setParentNotifications = useCallback((enabled: boolean) => {
+    setProfile((prev) => ({ ...prev, parentNotificationsEnabled: enabled }));
   }, []);
 
   const recentPayees = React.useMemo(() => {
@@ -259,6 +342,9 @@ export function ExpenseProvider({ children }: { children: React.ReactNode }) {
         recentPayees,
         addToSavings,
         generateParentCode,
+        linkParent,
+        unlinkParent,
+        setParentNotifications,
       }}
     >
       {children}

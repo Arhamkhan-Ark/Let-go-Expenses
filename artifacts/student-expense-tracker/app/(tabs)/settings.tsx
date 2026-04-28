@@ -1,6 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
+import { router } from "expo-router";
 import React, { useState } from "react";
 import {
   Alert,
@@ -312,6 +313,27 @@ export default function SettingsScreen() {
             <Text style={[styles.actionText, { color: colors.primary }]}>
               {profile.parentCode ? "Generate new code" : "Generate code"}
             </Text>
+            <Feather name="chevron-right" size={16} color={colors.mutedForeground} />
+          </Pressable>
+
+          <Divider colors={colors} />
+          <Pressable onPress={() => router.push("/parent")} style={styles.actionRow}>
+            <View style={[styles.iconCircle, { backgroundColor: "#8b5cf620" }]}>
+              <Feather name="users" size={14} color="#8b5cf6" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.actionText, { color: "#8b5cf6" }]}>
+                {profile.parentLinkedAt > 0 ? "Open Parent Mode" : "I'm a parent — enter code"}
+              </Text>
+              {profile.parentLinkedAt > 0 && (
+                <View style={styles.linkedRow}>
+                  <View style={styles.linkedDot} />
+                  <Text style={[styles.linkedText, { color: colors.mutedForeground }]}>
+                    Parent linked · alerts {profile.parentNotificationsEnabled ? "ON" : "OFF"}
+                  </Text>
+                </View>
+              )}
+            </View>
             <Feather name="chevron-right" size={16} color={colors.mutedForeground} />
           </Pressable>
         </Card>
@@ -718,6 +740,22 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 14,
     fontFamily: "Inter_600SemiBold",
+  },
+  linkedRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 3,
+  },
+  linkedDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: "#10b981",
+  },
+  linkedText: {
+    fontSize: 11,
+    fontFamily: "Inter_500Medium",
   },
   cardHelpText: {
     fontSize: 12,
