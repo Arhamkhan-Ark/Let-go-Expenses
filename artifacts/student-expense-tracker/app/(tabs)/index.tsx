@@ -15,7 +15,6 @@ import Animated, { FadeInDown, FadeInUp } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AddExpenseModal } from "@/components/AddExpenseModal";
-import { BudgetRing } from "@/components/BudgetRing";
 import { ExpenseCard } from "@/components/ExpenseCard";
 import { SavingsModal } from "@/components/SavingsModal";
 import { SpendingAlert } from "@/components/SpendingAlert";
@@ -30,6 +29,157 @@ const QUICK_ADDS: { label: string; emoji: string; amount: number; category: Cate
   { label: "Recharge", emoji: "📱", amount: 200, category: "other", description: "Mobile recharge" },
   { label: "Books", emoji: "📚", amount: 150, category: "education", description: "Books / stationery" },
 ];
+
+function getVibe(ratio: number): { emoji: string; label: string; color: string; glow: string } {
+  if (ratio >= 1) return { emoji: "💀", label: "Over the line", color: "#fca5a5", glow: "#ef4444" };
+  if (ratio >= 0.85) return { emoji: "🔥", label: "Slow down", color: "#fdba74", glow: "#f97316" };
+  if (ratio >= 0.6) return { emoji: "⚡", label: "Watch it", color: "#fde68a", glow: "#f59e0b" };
+  if (ratio >= 0.3) return { emoji: "✨", label: "Vibing", color: "#c4b5fd", glow: "#8b5cf6" };
+  return { emoji: "🌱", label: "Just chillin'", color: "#86efac", glow: "#10b981" };
+}
+
+interface VibeCardProps {
+  title: string;
+  icon: keyof typeof Feather.glyphMap;
+  spent: number;
+  limit: number;
+  currencySymbol: string;
+  isDark: boolean;
+  gradient: [string, string, string];
+}
+
+function VibeCard({ title, icon, spent, limit, currencySymbol, isDark, gradient }: VibeCardProps) {
+  const ratio = limit > 0 ? Math.min(spent / limit, 1.5) : 0;
+  const vibe = getVibe(ratio);
+  const remaining = Math.max(0, limit - spent);
+  const overBudget = spent > limit;
+  const pct = Math.round(Math.min(ratio, 1) * 100);
+
+  const onColor = isDark ? "#ffffff" : "#1e1b4b";
+  const subColor = isDark ? "rgba(255,255,255,0.7)" : "rgba(30,27,75,0.65)";
+  const trackColor = isDark ? "rgba(255,255,255,0.15)" : "rgba(30,27,75,0.12)";
+
+  return (
+    <View
+      style={[
+        vibeStyles.card,
+        {
+          shadowColor: vibe.glow,
+        },
+      ]}
+    >
+      <LinearGradient
+        colors={gradient}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={vibeStyles.gradient}
+      >
+        <View style={vibeStyles.headerRow}>
+          <Feather name={icon} size={12} color={onColor} />
+          <Text style={[vibeStyles.titleText, { color: onColor }]}>{title}</Text>
+        </View>
+
+        <Text style={[vibeStyles.emoji]}>{vibe.emoji}</Text>
+
+        <Text style={[vibeStyles.bigAmount, { color: onColor }]} numberOfLines={1}>
+          {overBudget ? "+" : ""}{currencySymbol}{(overBudget ? spent - limit : remaining).toFixed(0)}
+        </Text>
+        <Text style={[vibeStyles.subAmount, { color: subColor }]} numberOfLines={1}>
+          {overBudget ? "over your limit" : "left to spend"}
+        </Text>
+
+        <View style={[vibeStyles.track, { backgroundColor: trackColor }]}>
+          <View
+            style={[
+              vibeStyles.fill,
+              {
+                width: `${pct}%`,
+                backgroundColor: overBudget ? "#fca5a5" : isDark ? "#ffffff" : "#312e81",
+              },
+            ]}
+          />
+        </View>
+
+        <View style={vibeStyles.footerRow}>
+          <View style={[vibeStyles.vibePill, { backgroundColor: vibe.glow + "33" }]}>
+            <Text style={[vibeStyles.vibeText, { color: onColor }]}>{vibe.label}</Text>
+          </View>
+          <Text style={[vibeStyles.pctText, { color: subColor }]}>{pct}%</Text>
+        </View>
+      </LinearGradient>
+    </View>
+  );
+}
+
+const vibeStyles = StyleSheet.create({
+  card: {
+    flex: 1,
+    borderRadius: 18,
+    overflow: "hidden",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.35,
+    shadowRadius: 16,
+    elevation: 10,
+  },
+  gradient: {
+    padding: 14,
+    minHeight: 200,
+  },
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 6,
+  },
+  titleText: {
+    fontSize: 10,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: 1.5,
+  },
+  emoji: {
+    fontSize: 38,
+    marginVertical: 4,
+  },
+  bigAmount: {
+    fontSize: 24,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: -0.5,
+  },
+  subAmount: {
+    fontSize: 11,
+    fontFamily: "Inter_500Medium",
+    marginTop: 2,
+    marginBottom: 12,
+  },
+  track: {
+    height: 6,
+    borderRadius: 3,
+    overflow: "hidden",
+    marginBottom: 10,
+  },
+  fill: {
+    height: "100%",
+    borderRadius: 3,
+  },
+  footerRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  vibePill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 10,
+  },
+  vibeText: {
+    fontSize: 11,
+    fontFamily: "Inter_600SemiBold",
+  },
+  pctText: {
+    fontSize: 11,
+    fontFamily: "Inter_600SemiBold",
+  },
+});
 
 const CATEGORY_COLORS: Record<Category, string> = {
   food: "#f59e0b",
@@ -127,38 +277,25 @@ export default function DashboardScreen() {
           { paddingBottom: isWeb ? 34 + 84 : insets.bottom + 100 },
         ]}
       >
-        <Animated.View entering={FadeInDown.delay(100).duration(400)}>
-          <View style={[styles.ringsCard, { backgroundColor: colors.card, borderRadius: colors.radius, borderColor: colors.border }]}>
-            <View style={styles.ringRow}>
-              <View style={styles.ringItem}>
-                <BudgetRing
-                  spent={weeklyTotal}
-                  limit={profile.weeklyLimit}
-                  label="weekly left"
-                  currencySymbol={currencySymbol}
-                />
-                <Text style={[styles.ringLabel, { color: colors.mutedForeground }]}>This Week</Text>
-                <Text style={[styles.ringSub, { color: colors.foreground }]}>
-                  {currencySymbol}{weeklyTotal.toFixed(2)} / {currencySymbol}{profile.weeklyLimit}
-                </Text>
-              </View>
-
-              <View style={[styles.divider, { backgroundColor: colors.border }]} />
-
-              <View style={styles.ringItem}>
-                <BudgetRing
-                  spent={monthlyTotal}
-                  limit={profile.monthlyLimit}
-                  label="monthly left"
-                  currencySymbol={currencySymbol}
-                />
-                <Text style={[styles.ringLabel, { color: colors.mutedForeground }]}>This Month</Text>
-                <Text style={[styles.ringSub, { color: colors.foreground }]}>
-                  {currencySymbol}{monthlyTotal.toFixed(2)} / {currencySymbol}{profile.monthlyLimit}
-                </Text>
-              </View>
-            </View>
-          </View>
+        <Animated.View entering={FadeInDown.delay(100).duration(400)} style={styles.vibeRow}>
+          <VibeCard
+            title="THIS WEEK"
+            icon="zap"
+            spent={weeklyTotal}
+            limit={profile.weeklyLimit}
+            currencySymbol={currencySymbol}
+            isDark={isDark}
+            gradient={isDark ? ["#312e81", "#4338ca", "#1e1b4b"] : ["#c7d2fe", "#818cf8", "#a78bfa"]}
+          />
+          <VibeCard
+            title="THIS MONTH"
+            icon="moon"
+            spent={monthlyTotal}
+            limit={profile.monthlyLimit}
+            currencySymbol={currencySymbol}
+            isDark={isDark}
+            gradient={isDark ? ["#831843", "#9d174d", "#3b0764"] : ["#fbcfe8", "#f0abfc", "#c4b5fd"]}
+          />
         </Animated.View>
 
         <Animated.View entering={FadeInDown.delay(150).duration(400)}>
@@ -314,31 +451,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 8,
   },
-  ringsCard: {
-    borderWidth: 1,
-    padding: 20,
-    marginBottom: 20,
-  },
-  ringRow: {
+  vibeRow: {
     flexDirection: "row",
-    justifyContent: "space-around",
-    alignItems: "center",
-  },
-  ringItem: {
-    alignItems: "center",
-    gap: 8,
-  },
-  divider: {
-    width: 1,
-    height: 100,
-  },
-  ringLabel: {
-    fontSize: 12,
-    fontFamily: "Inter_500Medium",
-  },
-  ringSub: {
-    fontSize: 12,
-    fontFamily: "Inter_400Regular",
+    gap: 12,
+    marginBottom: 20,
   },
   sectionTitle: {
     fontSize: 18,
