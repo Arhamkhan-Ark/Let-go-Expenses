@@ -35,6 +35,9 @@ function ClassicTabLayout() {
   const isIOS = Platform.OS === "ios";
   const isWeb = Platform.OS === "web";
 
+  const translucentTint = isDark ? "rgba(15,15,26,0.55)" : "rgba(248,250,252,0.55)";
+  const hairlineColor = isDark ? "rgba(255,255,255,0.08)" : "rgba(15,23,42,0.08)";
+
   return (
     <Tabs
       screenOptions={{
@@ -43,24 +46,24 @@ function ClassicTabLayout() {
         headerShown: false,
         tabBarStyle: {
           position: "absolute",
-          backgroundColor: isIOS ? "transparent" : colors.background,
-          borderTopWidth: 1,
-          borderTopColor: colors.border,
+          backgroundColor: "transparent",
+          borderTopWidth: StyleSheet.hairlineWidth,
+          borderTopColor: hairlineColor,
           elevation: 0,
           height: isWeb ? 84 : undefined,
         },
-        tabBarBackground: () =>
-          isIOS ? (
+        tabBarBackground: () => (
+          <View style={StyleSheet.absoluteFill}>
             <BlurView
-              intensity={100}
+              intensity={isWeb ? 40 : 80}
               tint={isDark ? "dark" : "light"}
               style={StyleSheet.absoluteFill}
             />
-          ) : isWeb ? (
             <View
-              style={[StyleSheet.absoluteFill, { backgroundColor: colors.background }]}
+              style={[StyleSheet.absoluteFill, { backgroundColor: translucentTint }]}
             />
-          ) : null,
+          </View>
+        ),
       }}
     >
       <Tabs.Screen

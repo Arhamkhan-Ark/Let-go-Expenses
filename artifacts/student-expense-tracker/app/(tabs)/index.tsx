@@ -19,8 +19,17 @@ import { BudgetRing } from "@/components/BudgetRing";
 import { ExpenseCard } from "@/components/ExpenseCard";
 import { SavingsModal } from "@/components/SavingsModal";
 import { SpendingAlert } from "@/components/SpendingAlert";
-import { Category, useExpenses } from "@/context/ExpenseContext";
+import { Category, Expense, useExpenses } from "@/context/ExpenseContext";
 import { useColors } from "@/hooks/useColors";
+
+const QUICK_ADDS: { label: string; emoji: string; amount: number; category: Category; description: string }[] = [
+  { label: "Chai", emoji: "☕", amount: 20, category: "food", description: "Chai" },
+  { label: "Mess", emoji: "🍛", amount: 80, category: "food", description: "Mess meal" },
+  { label: "Auto", emoji: "🛺", amount: 50, category: "transport", description: "Auto ride" },
+  { label: "Snack", emoji: "🍪", amount: 40, category: "food", description: "Snack" },
+  { label: "Recharge", emoji: "📱", amount: 200, category: "other", description: "Mobile recharge" },
+  { label: "Books", emoji: "📚", amount: 150, category: "education", description: "Books / stationery" },
+];
 
 const CATEGORY_COLORS: Record<Category, string> = {
   food: "#f59e0b",
@@ -44,6 +53,7 @@ export default function DashboardScreen() {
     profile,
     alertState,
     dismissAlert,
+    addExpense,
     weeklyTotal,
     monthlyTotal,
     weeklyRemaining,
@@ -53,6 +63,19 @@ export default function DashboardScreen() {
 
   const [showAdd, setShowAdd] = useState(false);
   const [showSavings, setShowSavings] = useState(false);
+  const [editingExpense, setEditingExpense] = useState<Expense | undefined>(undefined);
+
+  const handleQuickAdd = (q: typeof QUICK_ADDS[number]) => {
+    if (Platform.OS !== "web") {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }
+    addExpense({
+      amount: q.amount,
+      category: q.category,
+      description: q.description,
+      date: new Date().toISOString(),
+    });
+  };
 
   const currencySymbol = "₹";
 
@@ -138,6 +161,37 @@ export default function DashboardScreen() {
           </View>
         </Animated.View>
 
+        <Animated.View entering={FadeInDown.delay(150).duration(400)}>
+          <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Quick Add</Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.quickRow}
+          >
+            {QUICK_ADDS.map((q) => (
+              <Pressable
+                key={q.label}
+                onPress={() => handleQuickAdd(q)}
+                style={({ pressed }) => [
+                  styles.quickChip,
+                  {
+                    backgroundColor: colors.card,
+                    borderColor: colors.border,
+                    borderRadius: colors.radius,
+                    opacity: pressed ? 0.7 : 1,
+                  },
+                ]}
+              >
+                <Text style={styles.quickEmoji}>{q.emoji}</Text>
+                <Text style={[styles.quickLabel, { color: colors.foreground }]}>{q.label}</Text>
+                <Text style={[styles.quickAmount, { color: colors.mutedForeground }]}>
+                  {currencySymbol}{q.amount}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </Animated.View>
+
         {topCategories.length > 0 && (
           <Animated.View entering={FadeInDown.delay(200).duration(400)}>
             <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Top Spending</Text>
@@ -175,6 +229,7 @@ export default function DashboardScreen() {
                 expense={expense}
                 currencySymbol={currencySymbol}
                 index={i}
+                onEdit={() => setEditingExpense(expense)}
               />
             ))}
           </Animated.View>
@@ -202,6 +257,11 @@ export default function DashboardScreen() {
       </Pressable>
 
       <AddExpenseModal visible={showAdd} onClose={() => setShowAdd(false)} />
+      <AddExpenseModal
+        visible={!!editingExpense}
+        expense={editingExpense}
+        onClose={() => setEditingExpense(undefined)}
+      />
       <SavingsModal visible={showSavings} onClose={() => setShowSavings(false)} />
       <SpendingAlert
         visible={alertState.shown}
@@ -357,5 +417,30 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.4,
     shadowRadius: 12,
     elevation: 12,
+  },
+  quickRow: {
+    gap: 10,
+    paddingBottom: 4,
+    paddingRight: 16,
+    marginBottom: 20,
+  },
+  quickChip: {
+    width: 92,
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+    alignItems: "center",
+    borderWidth: 1,
+    gap: 4,
+  },
+  quickEmoji: {
+    fontSize: 26,
+  },
+  quickLabel: {
+    fontSize: 13,
+    fontFamily: "Inter_600SemiBold",
+  },
+  quickAmount: {
+    fontSize: 11,
+    fontFamily: "Inter_500Medium",
   },
 });
