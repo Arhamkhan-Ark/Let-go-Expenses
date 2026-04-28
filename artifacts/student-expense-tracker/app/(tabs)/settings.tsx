@@ -1,5 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { LinearGradient } from "expo-linear-gradient";
 import React, { useState } from "react";
 import {
   Alert,
@@ -9,18 +10,21 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useColorScheme,
   View,
 } from "react-native";
+import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useExpenses } from "@/context/ExpenseContext";
 import { useColors } from "@/hooks/useColors";
 
-
 export default function SettingsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { profile, updateProfile, generateParentCode } = useExpenses();
+  const scheme = useColorScheme();
+  const isDark = scheme === "dark";
+  const { profile, expenses, updateProfile, generateParentCode } = useExpenses();
 
   const [name, setName] = useState(profile.name);
   const [weeklyLimit, setWeeklyLimit] = useState(profile.weeklyLimit.toString());
@@ -34,6 +38,16 @@ export default function SettingsScreen() {
   const isWeb = Platform.OS === "web";
   const topPad = isWeb ? 67 : insets.top;
   const bottomPad = isWeb ? 34 + 84 : insets.bottom + 100;
+
+  const totalTracked = expenses.reduce((s, e) => s + e.amount, 0);
+  const initial = (profile.name || "S").trim().charAt(0).toUpperCase();
+
+  const heroGradient = isDark
+    ? ["#312e81", "#7c3aed", "#0f0f1a"] as const
+    : ["#a5b4fc", "#c4b5fd", "#fbcfe8"] as const;
+
+  const onHeroColor = isDark ? "#ffffff" : "#1e1b4b";
+  const onHeroSub = isDark ? "rgba(255,255,255,0.75)" : "rgba(30,27,75,0.7)";
 
   function handleSave() {
     const weekly = parseFloat(weeklyLimit);
@@ -68,11 +82,12 @@ export default function SettingsScreen() {
 
   function handleUpgradePro() {
     if (Platform.OS === "web") {
-      alert("Pro plan coming soon! This would open in-app purchase.");
+      const ok = confirm("Unlock Pro? Get personalized advice, savings vault, and analytics.");
+      if (ok) updateProfile({ isPro: true });
     } else {
       Alert.alert(
         "Upgrade to Pro",
-        "Pro plan includes:\n\n• Personalized financial advice\n• Savings vault with goals\n• Advanced spending analytics\n\nPrice: $3.99/month",
+        "Pro plan includes:\n\n• Personalized financial advice\n• Savings vault with goals\n• Advanced spending analytics\n\nPrice: ₹299/month",
         [
           { text: "Maybe Later", style: "cancel" },
           {
@@ -86,323 +101,644 @@ export default function SettingsScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { paddingTop: topPad, backgroundColor: colors.background, borderBottomColor: colors.border }]}>
-        <Text style={[styles.title, { color: colors.foreground }]}>Settings</Text>
-      </View>
-
-      <ScrollView contentContainerStyle={{ paddingBottom: bottomPad }}>
-        {!profile.isPro && (
-          <Pressable
-            onPress={handleUpgradePro}
-            style={[styles.proCard, { backgroundColor: colors.primary, margin: 16, borderRadius: colors.radius * 1.5 }]}
-          >
-            <View style={styles.proCardInner}>
-              <View>
-                <Text style={[styles.proTitle, { color: colors.primaryForeground }]}>Unlock Pro</Text>
-                <Text style={[styles.proSub, { color: colors.primaryForeground + "cc" }]}>
-                  Personalized advice · Savings vault · Analytics
-                </Text>
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: bottomPad }}
+        showsVerticalScrollIndicator={false}
+      >
+        <LinearGradient
+          colors={heroGradient}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={[styles.hero, { paddingTop: topPad + 12 }]}
+        >
+          <Animated.View entering={FadeInDown.duration(400)}>
+            <View style={styles.heroTop}>
+              <View style={[styles.avatar, { backgroundColor: isDark ? "rgba(255,255,255,0.2)" : "rgba(255,255,255,0.55)" }]}>
+                <Text style={[styles.avatarText, { color: onHeroColor }]}>{initial}</Text>
               </View>
-              <View style={[styles.proBadge, { backgroundColor: colors.primaryForeground + "20" }]}>
-                <Feather name="star" size={16} color={colors.primaryForeground} />
-                <Text style={[styles.proBadgeText, { color: colors.primaryForeground }]}>PRO</Text>
+              <View style={styles.heroInfo}>
+                <Text style={[styles.heroName, { color: onHeroColor }]} numberOfLines={1}>
+                  {profile.name || "Student"}
+                </Text>
+                <View style={styles.statusRow}>
+                  <View
+                    style={[
+                      styles.statusBadge,
+                      {
+                        backgroundColor: profile.isPro
+                          ? "rgba(251, 191, 36, 0.25)"
+                          : isDark
+                          ? "rgba(255,255,255,0.18)"
+                          : "rgba(255,255,255,0.55)",
+                      },
+                    ]}
+                  >
+                    <Feather
+                      name={profile.isPro ? "star" : "user"}
+                      size={10}
+                      color={profile.isPro ? "#fbbf24" : onHeroColor}
+                    />
+                    <Text
+                      style={[
+                        styles.statusText,
+                        { color: profile.isPro ? "#fbbf24" : onHeroColor },
+                      ]}
+                    >
+                      {profile.isPro ? "PRO MEMBER" : "FREE PLAN"}
+                    </Text>
+                  </View>
+                </View>
               </View>
             </View>
-          </Pressable>
+
+            <View style={styles.heroStatsRow}>
+              <View style={styles.heroStatBlock}>
+                <Text style={[styles.heroStatValue, { color: onHeroColor }]}>
+                  ₹{totalTracked.toFixed(0)}
+                </Text>
+                <Text style={[styles.heroStatLabel, { color: onHeroSub }]}>Tracked</Text>
+              </View>
+              <View style={[styles.heroStatDivider, { backgroundColor: onHeroSub }]} />
+              <View style={styles.heroStatBlock}>
+                <Text style={[styles.heroStatValue, { color: onHeroColor }]}>{expenses.length}</Text>
+                <Text style={[styles.heroStatLabel, { color: onHeroSub }]}>Entries</Text>
+              </View>
+              <View style={[styles.heroStatDivider, { backgroundColor: onHeroSub }]} />
+              <View style={styles.heroStatBlock}>
+                <Text style={[styles.heroStatValue, { color: onHeroColor }]}>
+                  ₹{profile.monthlyLimit}
+                </Text>
+                <Text style={[styles.heroStatLabel, { color: onHeroSub }]}>Monthly cap</Text>
+              </View>
+            </View>
+          </Animated.View>
+        </LinearGradient>
+
+        {!profile.isPro && (
+          <Animated.View entering={FadeInDown.delay(100).duration(400)} style={styles.proWrap}>
+            <Pressable onPress={handleUpgradePro}>
+              <LinearGradient
+                colors={["#f97316", "#ec4899", "#8b5cf6"]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.proCard}
+              >
+                <View style={styles.proHeader}>
+                  <View style={styles.proBadge}>
+                    <Feather name="zap" size={11} color="#ffffff" />
+                    <Text style={styles.proBadgeText}>UNLOCK PRO</Text>
+                  </View>
+                  <Text style={styles.proPrice}>₹299/mo</Text>
+                </View>
+                <Text style={styles.proHeadline}>
+                  Level up your money game ✨
+                </Text>
+                <View style={styles.proFeatures}>
+                  {[
+                    { icon: "compass", text: "Personalized advice" },
+                    { icon: "archive", text: "Savings vault & goals" },
+                    { icon: "trending-up", text: "Spending analytics" },
+                  ].map((f) => (
+                    <View key={f.text} style={styles.proFeat}>
+                      <Feather name={f.icon as any} size={12} color="#ffffff" />
+                      <Text style={styles.proFeatText}>{f.text}</Text>
+                    </View>
+                  ))}
+                </View>
+              </LinearGradient>
+            </Pressable>
+          </Animated.View>
         )}
 
         {profile.isPro && (
-          <View style={[styles.proBanner, { backgroundColor: colors.success + "15", margin: 16, borderRadius: colors.radius, borderColor: colors.success + "40" }]}>
-            <Feather name="check-circle" size={16} color={colors.success} />
-            <Text style={[styles.proBannerText, { color: colors.success }]}>Pro plan active</Text>
-          </View>
+          <Animated.View entering={FadeInDown.delay(100).duration(400)} style={styles.proWrap}>
+            <View style={[styles.proActiveCard, { backgroundColor: colors.success + "15", borderColor: colors.success + "40" }]}>
+              <View style={[styles.proActiveIcon, { backgroundColor: colors.success + "25" }]}>
+                <Feather name="check" size={16} color={colors.success} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.proActiveTitle, { color: colors.success }]}>Pro is active</Text>
+                <Text style={[styles.proActiveSub, { color: colors.mutedForeground }]}>
+                  Enjoy your premium features
+                </Text>
+              </View>
+            </View>
+          </Animated.View>
         )}
 
-        <Section title="Profile" colors={colors}>
-          <Field label="Your Name" colors={colors}>
+        <SectionTitle title="Profile" colors={colors} />
+        <Card colors={colors}>
+          <ListRow icon="user" iconBg="#6366f1" label="Your Name" colors={colors}>
             <TextInput
-              style={[styles.textInput, { color: colors.foreground, borderColor: colors.border, borderRadius: colors.radius }]}
+              style={[styles.inlineInput, { color: colors.foreground }]}
               value={name}
               onChangeText={setName}
-              placeholder="Enter your name"
+              placeholder="Student"
               placeholderTextColor={colors.mutedForeground}
             />
-          </Field>
-        </Section>
+          </ListRow>
+        </Card>
 
-        <Section title="Budget Limits" colors={colors}>
-          <Field label="Weekly Limit" colors={colors}>
-            <TextInput
-              style={[styles.textInput, { color: colors.foreground, borderColor: colors.border, borderRadius: colors.radius }]}
-              value={weeklyLimit}
-              onChangeText={setWeeklyLimit}
-              keyboardType="decimal-pad"
-              placeholder="200"
-              placeholderTextColor={colors.mutedForeground}
-            />
-          </Field>
-          <Field label="Monthly Limit" colors={colors}>
-            <TextInput
-              style={[styles.textInput, { color: colors.foreground, borderColor: colors.border, borderRadius: colors.radius }]}
-              value={monthlyLimit}
-              onChangeText={setMonthlyLimit}
-              keyboardType="decimal-pad"
-              placeholder="800"
-              placeholderTextColor={colors.mutedForeground}
-            />
-          </Field>
-        </Section>
+        <SectionTitle title="Spending Limits" colors={colors} />
+        <Card colors={colors}>
+          <ListRow icon="calendar" iconBg="#ec4899" label="Weekly cap" colors={colors}>
+            <View style={styles.amountInputRow}>
+              <Text style={[styles.amountPrefix, { color: colors.mutedForeground }]}>₹</Text>
+              <TextInput
+                style={[styles.inlineInput, styles.inlineAmount, { color: colors.foreground }]}
+                value={weeklyLimit}
+                onChangeText={setWeeklyLimit}
+                keyboardType="decimal-pad"
+                placeholder="2000"
+                placeholderTextColor={colors.mutedForeground}
+              />
+            </View>
+          </ListRow>
+          <Divider colors={colors} />
+          <ListRow icon="bar-chart-2" iconBg="#8b5cf6" label="Monthly cap" colors={colors}>
+            <View style={styles.amountInputRow}>
+              <Text style={[styles.amountPrefix, { color: colors.mutedForeground }]}>₹</Text>
+              <TextInput
+                style={[styles.inlineInput, styles.inlineAmount, { color: colors.foreground }]}
+                value={monthlyLimit}
+                onChangeText={setMonthlyLimit}
+                keyboardType="decimal-pad"
+                placeholder="8000"
+                placeholderTextColor={colors.mutedForeground}
+              />
+            </View>
+          </ListRow>
+        </Card>
 
-        <Section title="Parent / Guardian Access" colors={colors}>
-          <View style={[styles.parentDesc, { backgroundColor: colors.muted, borderRadius: colors.radius }]}>
-            <Feather name="info" size={14} color={colors.mutedForeground} />
-            <Text style={[styles.parentDescText, { color: colors.mutedForeground }]}>
-              Share this code with your parent/guardian so they can view your expenses (read-only access).
+        <SectionTitle title="Parent / Guardian" colors={colors} />
+        <Card colors={colors}>
+          <View style={styles.parentBox}>
+            <Feather name="info" size={13} color={colors.mutedForeground} />
+            <Text style={[styles.parentText, { color: colors.mutedForeground }]}>
+              Share this code with your parent so they can view your spending (read-only).
             </Text>
           </View>
+
           {profile.parentCode ? (
-            <View style={[styles.codeBox, { backgroundColor: colors.secondary, borderRadius: colors.radius }]}>
-              <Text style={[styles.codeLabel, { color: colors.mutedForeground }]}>Access Code</Text>
-              <Text style={[styles.code, { color: colors.primary }]}>
-                {showParentCode ? profile.parentCode : "••••••"}
-              </Text>
-              <Pressable onPress={() => setShowParentCode((v) => !v)}>
-                <Feather name={showParentCode ? "eye-off" : "eye"} size={20} color={colors.mutedForeground} />
-              </Pressable>
-            </View>
+            <>
+              <Divider colors={colors} />
+              <View style={styles.codeRow}>
+                <View>
+                  <Text style={[styles.codeLabel, { color: colors.mutedForeground }]}>ACCESS CODE</Text>
+                  <Text style={[styles.code, { color: colors.primary }]}>
+                    {showParentCode ? profile.parentCode : "••••••"}
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() => setShowParentCode((v) => !v)}
+                  hitSlop={12}
+                  style={[styles.iconBtn, { backgroundColor: colors.muted }]}
+                >
+                  <Feather
+                    name={showParentCode ? "eye-off" : "eye"}
+                    size={16}
+                    color={colors.foreground}
+                  />
+                </Pressable>
+              </View>
+            </>
           ) : null}
-          <Pressable
-            onPress={handleGenerateCode}
-            style={[styles.outlineBtn, { borderColor: colors.primary, borderRadius: colors.radius }]}
-          >
-            <Feather name="refresh-cw" size={16} color={colors.primary} />
-            <Text style={[styles.outlineBtnText, { color: colors.primary }]}>
-              {profile.parentCode ? "Regenerate Code" : "Generate Code"}
+
+          <Divider colors={colors} />
+          <Pressable onPress={handleGenerateCode} style={styles.actionRow}>
+            <View style={[styles.iconCircle, { backgroundColor: colors.primary + "20" }]}>
+              <Feather name="refresh-cw" size={14} color={colors.primary} />
+            </View>
+            <Text style={[styles.actionText, { color: colors.primary }]}>
+              {profile.parentCode ? "Generate new code" : "Generate code"}
             </Text>
+            <Feather name="chevron-right" size={16} color={colors.mutedForeground} />
           </Pressable>
-        </Section>
+        </Card>
 
         {profile.isPro && (
           <>
-            <Section title="Personalized Advice" colors={colors}>
-              <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>
-                Write your own financial reminder (shown in alerts)
+            <SectionTitle title="Personalized Advice" colors={colors} />
+            <Card colors={colors}>
+              <Text style={[styles.cardHelpText, { color: colors.mutedForeground }]}>
+                Write a reminder you'll see when you cross your limit.
               </Text>
               <TextInput
                 style={[
                   styles.textArea,
-                  { color: colors.foreground, borderColor: colors.border, borderRadius: colors.radius },
+                  {
+                    color: colors.foreground,
+                    backgroundColor: colors.muted,
+                    borderRadius: colors.radius,
+                  },
                 ]}
                 value={customAdvice}
                 onChangeText={setCustomAdvice}
                 multiline
                 numberOfLines={4}
-                placeholder="e.g. Save 20% of every allowance for your future goals..."
+                placeholder="e.g. Save 20% of every allowance for your future goals…"
                 placeholderTextColor={colors.mutedForeground}
               />
-            </Section>
+            </Card>
 
-            <Section title="Savings Goal" colors={colors}>
-              <Field label="Goal Name" colors={colors}>
+            <SectionTitle title="Savings Goal" colors={colors} />
+            <Card colors={colors}>
+              <ListRow icon="target" iconBg="#10b981" label="Goal" colors={colors}>
                 <TextInput
-                  style={[styles.textInput, { color: colors.foreground, borderColor: colors.border, borderRadius: colors.radius }]}
+                  style={[styles.inlineInput, { color: colors.foreground }]}
                   value={savingsGoalName}
                   onChangeText={setSavingsGoalName}
                   placeholder="Emergency Fund"
                   placeholderTextColor={colors.mutedForeground}
                 />
-              </Field>
-              <Field label="Target Amount" colors={colors}>
-                <TextInput
-                  style={[styles.textInput, { color: colors.foreground, borderColor: colors.border, borderRadius: colors.radius }]}
-                  value={savingsGoal}
-                  onChangeText={setSavingsGoal}
-                  keyboardType="decimal-pad"
-                  placeholder="1000"
-                  placeholderTextColor={colors.mutedForeground}
-                />
-              </Field>
-            </Section>
+              </ListRow>
+              <Divider colors={colors} />
+              <ListRow icon="flag" iconBg="#f59e0b" label="Target" colors={colors}>
+                <View style={styles.amountInputRow}>
+                  <Text style={[styles.amountPrefix, { color: colors.mutedForeground }]}>₹</Text>
+                  <TextInput
+                    style={[styles.inlineInput, styles.inlineAmount, { color: colors.foreground }]}
+                    value={savingsGoal}
+                    onChangeText={setSavingsGoal}
+                    keyboardType="decimal-pad"
+                    placeholder="10000"
+                    placeholderTextColor={colors.mutedForeground}
+                  />
+                </View>
+              </ListRow>
+            </Card>
           </>
         )}
 
-        <View style={{ paddingHorizontal: 16, marginBottom: 12 }}>
-          <Pressable
-            onPress={handleSave}
-            style={[styles.saveBtn, { backgroundColor: colors.primary, borderRadius: colors.radius }]}
-          >
-            <Feather name="check" size={18} color={colors.primaryForeground} />
-            <Text style={[styles.saveBtnText, { color: colors.primaryForeground }]}>Save Settings</Text>
+        <View style={styles.saveWrap}>
+          <Pressable onPress={handleSave}>
+            <LinearGradient
+              colors={["#6366f1", "#8b5cf6"]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={[styles.saveBtn, { borderRadius: colors.radius }]}
+            >
+              <Feather name="check" size={18} color="#ffffff" />
+              <Text style={styles.saveBtnText}>Save Settings</Text>
+            </LinearGradient>
           </Pressable>
         </View>
+
+        <Text style={[styles.footerText, { color: colors.mutedForeground }]}>
+          Made with ❤ for Indian students
+        </Text>
       </ScrollView>
     </View>
   );
 }
 
-function Section({ title, children, colors }: { title: string; children: React.ReactNode; colors: any }) {
+function SectionTitle({ title, colors }: { title: string; colors: any }) {
   return (
-    <View style={styles.section}>
-      <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>{title.toUpperCase()}</Text>
-      <View style={[styles.sectionCard, { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius }]}>
-        {children}
-      </View>
-    </View>
+    <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>
+      {title.toUpperCase()}
+    </Text>
   );
 }
 
-function Field({ label, children, colors }: { label: string; children: React.ReactNode; colors: any }) {
+function Card({ children, colors }: { children: React.ReactNode; colors: any }) {
   return (
-    <View style={styles.field}>
-      <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>{label}</Text>
+    <View
+      style={[
+        styles.card,
+        {
+          backgroundColor: colors.card,
+          borderColor: colors.border,
+          borderRadius: colors.radius * 1.3,
+        },
+      ]}
+    >
       {children}
     </View>
   );
 }
 
+function ListRow({
+  icon,
+  iconBg,
+  label,
+  children,
+  colors,
+}: {
+  icon: string;
+  iconBg: string;
+  label: string;
+  children: React.ReactNode;
+  colors: any;
+}) {
+  return (
+    <View style={styles.row}>
+      <View style={[styles.rowIcon, { backgroundColor: iconBg + "22" }]}>
+        <Feather name={icon as any} size={15} color={iconBg} />
+      </View>
+      <Text style={[styles.rowLabel, { color: colors.foreground }]}>{label}</Text>
+      <View style={{ flex: 1, alignItems: "flex-end" }}>{children}</View>
+    </View>
+  );
+}
+
+function Divider({ colors }: { colors: any }) {
+  return <View style={[styles.divider, { backgroundColor: colors.border }]} />;
+}
+
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  header: {
-    paddingHorizontal: 16,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
+  hero: {
+    paddingHorizontal: 20,
+    paddingBottom: 22,
+    borderBottomLeftRadius: 28,
+    borderBottomRightRadius: 28,
   },
-  title: {
-    fontSize: 28,
+  heroTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    marginBottom: 18,
+  },
+  avatar: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  avatarText: {
+    fontSize: 22,
     fontFamily: "Inter_700Bold",
-    paddingTop: 12,
+  },
+  heroInfo: {
+    flex: 1,
+  },
+  heroName: {
+    fontSize: 22,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: -0.3,
+  },
+  statusRow: {
+    flexDirection: "row",
+    marginTop: 4,
+  },
+  statusBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  statusText: {
+    fontSize: 9,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: 0.8,
+  },
+  heroStatsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingTop: 4,
+  },
+  heroStatBlock: {
+    flex: 1,
+    paddingHorizontal: 4,
+  },
+  heroStatValue: {
+    fontSize: 16,
+    fontFamily: "Inter_700Bold",
+  },
+  heroStatLabel: {
+    fontSize: 10,
+    fontFamily: "Inter_500Medium",
+    letterSpacing: 0.5,
+    marginTop: 2,
+  },
+  heroStatDivider: {
+    width: 1,
+    height: 28,
+    opacity: 0.3,
+  },
+  proWrap: {
+    paddingHorizontal: 16,
+    marginTop: -12,
+    marginBottom: 18,
   },
   proCard: {
-    padding: 20,
-    shadowColor: "#4f46e5",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
-    elevation: 8,
+    padding: 18,
+    borderRadius: 18,
+    shadowColor: "#ec4899",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.4,
+    shadowRadius: 16,
+    elevation: 12,
   },
-  proCardInner: {
+  proHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-  },
-  proTitle: {
-    fontSize: 20,
-    fontFamily: "Inter_700Bold",
-  },
-  proSub: {
-    fontSize: 13,
-    fontFamily: "Inter_400Regular",
-    marginTop: 2,
+    marginBottom: 12,
   },
   proBadge: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 20,
+    gap: 5,
+    backgroundColor: "rgba(255,255,255,0.2)",
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
   },
   proBadgeText: {
-    fontSize: 12,
+    fontSize: 10,
     fontFamily: "Inter_700Bold",
+    color: "#ffffff",
+    letterSpacing: 0.8,
   },
-  proBanner: {
+  proPrice: {
+    fontSize: 13,
+    fontFamily: "Inter_700Bold",
+    color: "#ffffff",
+    opacity: 0.9,
+  },
+  proHeadline: {
+    fontSize: 18,
+    fontFamily: "Inter_700Bold",
+    color: "#ffffff",
+    marginBottom: 12,
+    letterSpacing: -0.3,
+  },
+  proFeatures: {
+    gap: 6,
+  },
+  proFeat: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    padding: 12,
+  },
+  proFeatText: {
+    fontSize: 13,
+    fontFamily: "Inter_500Medium",
+    color: "#ffffff",
+    opacity: 0.95,
+  },
+  proActiveCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 14,
+    borderRadius: 14,
     borderWidth: 1,
   },
-  proBannerText: {
-    fontSize: 14,
-    fontFamily: "Inter_600SemiBold",
+  proActiveIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    justifyContent: "center",
+    alignItems: "center",
   },
-  section: {
-    paddingHorizontal: 16,
-    marginBottom: 20,
+  proActiveTitle: {
+    fontSize: 14,
+    fontFamily: "Inter_700Bold",
+  },
+  proActiveSub: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    marginTop: 1,
   },
   sectionTitle: {
     fontSize: 11,
-    fontFamily: "Inter_600SemiBold",
-    letterSpacing: 1.2,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: 1.4,
+    marginHorizontal: 20,
     marginBottom: 8,
-    marginLeft: 4,
+    marginTop: 4,
   },
-  sectionCard: {
-    borderWidth: 1,
-    padding: 16,
-    gap: 14,
+  card: {
+    marginHorizontal: 16,
+    marginBottom: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: "hidden",
   },
-  field: {
-    gap: 6,
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 12,
   },
-  fieldLabel: {
-    fontSize: 13,
+  rowIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  rowLabel: {
+    fontSize: 14,
     fontFamily: "Inter_500Medium",
   },
-  textInput: {
-    borderWidth: 1,
-    padding: 12,
-    fontSize: 15,
-    fontFamily: "Inter_400Regular",
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    marginLeft: 58,
+    opacity: 0.6,
   },
-  textArea: {
-    borderWidth: 1,
-    padding: 12,
-    fontSize: 15,
-    fontFamily: "Inter_400Regular",
-    minHeight: 100,
-    textAlignVertical: "top",
+  inlineInput: {
+    fontSize: 14,
+    fontFamily: "Inter_500Medium",
+    textAlign: "right",
+    minWidth: 80,
+    padding: 0,
   },
-  currencyRow: {
-    gap: 8,
+  inlineAmount: {
+    fontFamily: "Inter_700Bold",
+    minWidth: 60,
   },
-  currencyChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-  },
-  currencyLabel: {
-    fontSize: 13,
-    fontFamily: "Inter_600SemiBold",
-  },
-  parentDesc: {
+  amountInputRow: {
     flexDirection: "row",
-    gap: 8,
-    padding: 12,
+    alignItems: "center",
+    gap: 4,
+  },
+  amountPrefix: {
+    fontSize: 14,
+    fontFamily: "Inter_500Medium",
+  },
+  parentBox: {
+    flexDirection: "row",
     alignItems: "flex-start",
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
   },
-  parentDescText: {
-    fontSize: 13,
-    fontFamily: "Inter_400Regular",
+  parentText: {
     flex: 1,
-    lineHeight: 20,
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    lineHeight: 18,
   },
-  codeBox: {
+  codeRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    padding: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
   },
   codeLabel: {
-    fontSize: 12,
-    fontFamily: "Inter_500Medium",
+    fontSize: 10,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: 1,
+    marginBottom: 4,
   },
   code: {
     fontSize: 22,
     fontFamily: "Inter_700Bold",
     letterSpacing: 4,
   },
-  outlineBtn: {
+  iconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  actionRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    paddingVertical: 12,
-    borderWidth: 1.5,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    gap: 12,
   },
-  outlineBtnText: {
+  iconCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  actionText: {
+    flex: 1,
     fontSize: 14,
     fontFamily: "Inter_600SemiBold",
+  },
+  cardHelpText: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    paddingHorizontal: 14,
+    paddingTop: 14,
+    paddingBottom: 8,
+    lineHeight: 18,
+  },
+  textArea: {
+    fontSize: 14,
+    fontFamily: "Inter_400Regular",
+    padding: 12,
+    minHeight: 90,
+    marginHorizontal: 14,
+    marginBottom: 14,
+    textAlignVertical: "top",
+  },
+  saveWrap: {
+    paddingHorizontal: 16,
+    marginTop: 4,
   },
   saveBtn: {
     flexDirection: "row",
@@ -410,9 +746,22 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
     paddingVertical: 16,
+    shadowColor: "#6366f1",
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.35,
+    shadowRadius: 12,
+    elevation: 8,
   },
   saveBtnText: {
-    fontSize: 16,
-    fontFamily: "Inter_600SemiBold",
+    fontSize: 15,
+    fontFamily: "Inter_700Bold",
+    color: "#ffffff",
+    letterSpacing: 0.3,
+  },
+  footerText: {
+    textAlign: "center",
+    fontSize: 12,
+    fontFamily: "Inter_500Medium",
+    marginTop: 24,
   },
 });
