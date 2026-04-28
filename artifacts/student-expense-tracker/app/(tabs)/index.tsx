@@ -1,7 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Platform,
   Pressable,
@@ -11,7 +11,7 @@ import {
   useColorScheme,
   View,
 } from "react-native";
-import Animated, { FadeInDown, FadeInUp } from "react-native-reanimated";
+import Animated, { FadeIn, FadeInDown, FadeInUp } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AddExpenseModal } from "@/components/AddExpenseModal";
@@ -29,6 +29,51 @@ const QUICK_ADDS: { label: string; emoji: string; amount: number; category: Cate
   { label: "Recharge", emoji: "📱", amount: 200, category: "other", description: "Mobile recharge" },
   { label: "Books", emoji: "📚", amount: 150, category: "education", description: "Books / stationery" },
 ];
+
+const QUOTES: { text: string; emoji: string }[] = [
+  { text: "Saving ₹50 a day = ₹18,000 a year", emoji: "✨" },
+  { text: "Future you is watching this swipe", emoji: "👀" },
+  { text: "Track now, flex later", emoji: "💸" },
+  { text: "Small chai today, big dreams tomorrow", emoji: "☕" },
+  { text: "Budget = Freedom, not boring", emoji: "🕊️" },
+  { text: "Every rupee saved is a step closer", emoji: "🚀" },
+  { text: "Spend on memories, not just things", emoji: "📸" },
+  { text: "Your future self is rooting for you", emoji: "💪" },
+  { text: "Wealth is built one ₹1 at a time", emoji: "🌱" },
+  { text: "Mess meal > Swiggy at midnight", emoji: "🍛" },
+  { text: "FOMO costs money. Joy doesn't.", emoji: "🎯" },
+  { text: "Discipline today, freedom tomorrow", emoji: "🔓" },
+  { text: "Not all who save are stingy", emoji: "🧠" },
+  { text: "A budget is telling money where to go", emoji: "🗺️" },
+  { text: "You worked hard for this — own it", emoji: "👑" },
+];
+
+function QuoteBanner({ isDark }: { isDark: boolean }) {
+  const [idx, setIdx] = useState(() => Math.floor(Math.random() * QUOTES.length));
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      setIdx((i) => (i + 1) % QUOTES.length);
+    }, 60_000);
+    return () => clearInterval(id);
+  }, []);
+
+  const quote = QUOTES[idx];
+  const onColor = isDark ? "rgba(255,255,255,0.92)" : "rgba(30,27,75,0.85)";
+
+  return (
+    <Animated.View
+      key={idx}
+      entering={FadeIn.duration(600)}
+      style={styles.quoteWrap}
+    >
+      <Text style={[styles.quoteEmoji]}>{quote.emoji}</Text>
+      <Text style={[styles.quoteText, { color: onColor }]}>
+        "{quote.text}"
+      </Text>
+    </Animated.View>
+  );
+}
 
 function getVibe(ratio: number): { emoji: string; label: string; color: string; glow: string } {
   if (ratio >= 1) return { emoji: "💀", label: "Over the line", color: "#fca5a5", glow: "#ef4444" };
@@ -268,6 +313,8 @@ export default function DashboardScreen() {
             </Pressable>
           )}
         </Animated.View>
+
+        <QuoteBanner isDark={isDark} />
       </LinearGradient>
 
       <ScrollView
@@ -446,6 +493,24 @@ const styles = StyleSheet.create({
   savingsBtnText: {
     fontSize: 14,
     fontFamily: "Inter_600SemiBold",
+  },
+  quoteWrap: {
+    marginTop: 18,
+    marginHorizontal: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  quoteEmoji: {
+    fontSize: 22,
+    marginBottom: 6,
+  },
+  quoteText: {
+    fontSize: 14,
+    fontFamily: "Inter_500Medium",
+    fontStyle: "italic",
+    textAlign: "center",
+    lineHeight: 20,
+    letterSpacing: 0.1,
   },
   scroll: {
     paddingHorizontal: 16,
