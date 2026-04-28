@@ -11,6 +11,8 @@ export type Category =
   | "clothing"
   | "other";
 
+export type PaymentMethod = "upi" | "card" | "cash" | "netbanking" | "other";
+
 export interface Expense {
   id: string;
   amount: number;
@@ -18,6 +20,8 @@ export interface Expense {
   description: string;
   date: string;
   createdAt: number;
+  paymentMethod?: PaymentMethod;
+  payee?: string;
 }
 
 export interface UserProfile {
@@ -54,6 +58,7 @@ interface ExpenseContextValue {
   weeklyRemaining: number;
   monthlyRemaining: number;
   categoryTotals: Record<Category, number>;
+  recentPayees: string[];
   addToSavings: (amount: number) => void;
   generateParentCode: () => void;
 }
@@ -220,6 +225,21 @@ export function ExpenseProvider({ children }: { children: React.ReactNode }) {
     setProfile((prev) => ({ ...prev, parentCode: code }));
   }, []);
 
+  const recentPayees = React.useMemo(() => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const e of expenses) {
+      const p = e.payee?.trim();
+      if (!p) continue;
+      const key = p.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(p);
+      if (out.length >= 8) break;
+    }
+    return out;
+  }, [expenses]);
+
   return (
     <ExpenseContext.Provider
       value={{
@@ -236,6 +256,7 @@ export function ExpenseProvider({ children }: { children: React.ReactNode }) {
         weeklyRemaining,
         monthlyRemaining,
         categoryTotals,
+        recentPayees,
         addToSavings,
         generateParentCode,
       }}

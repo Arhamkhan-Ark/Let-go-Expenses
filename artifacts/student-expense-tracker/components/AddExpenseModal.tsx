@@ -13,7 +13,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Category, Expense, useExpenses } from "@/context/ExpenseContext";
+import { Category, Expense, PaymentMethod, useExpenses } from "@/context/ExpenseContext";
 import { useColors } from "@/hooks/useColors";
 
 const CATEGORIES: { key: Category; label: string; icon: string }[] = [
@@ -27,6 +27,14 @@ const CATEGORIES: { key: Category; label: string; icon: string }[] = [
   { key: "other", label: "Other", icon: "more-horizontal" },
 ];
 
+const PAYMENT_METHODS: { key: PaymentMethod; label: string; icon: string }[] = [
+  { key: "upi", label: "UPI", icon: "smartphone" },
+  { key: "card", label: "Card", icon: "credit-card" },
+  { key: "cash", label: "Cash", icon: "dollar-sign" },
+  { key: "netbanking", label: "Net Banking", icon: "globe" },
+  { key: "other", label: "Other", icon: "more-horizontal" },
+];
+
 interface AddExpenseModalProps {
   visible: boolean;
   onClose: () => void;
@@ -36,13 +44,15 @@ interface AddExpenseModalProps {
 export function AddExpenseModal({ visible, onClose, expense }: AddExpenseModalProps) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { addExpense, editExpense } = useExpenses();
+  const { addExpense, editExpense, recentPayees } = useExpenses();
 
   const isEditing = !!expense;
 
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState<Category>("food");
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | undefined>(undefined);
+  const [payee, setPayee] = useState("");
 
   useEffect(() => {
     if (visible) {
@@ -50,10 +60,14 @@ export function AddExpenseModal({ visible, onClose, expense }: AddExpenseModalPr
         setAmount(expense.amount.toString());
         setDescription(expense.description);
         setCategory(expense.category);
+        setPaymentMethod(expense.paymentMethod);
+        setPayee(expense.payee || "");
       } else {
         setAmount("");
         setDescription("");
         setCategory("food");
+        setPaymentMethod(undefined);
+        setPayee("");
       }
     }
   }, [visible, expense]);
@@ -67,6 +81,8 @@ export function AddExpenseModal({ visible, onClose, expense }: AddExpenseModalPr
       category,
       description: description.trim() || CATEGORIES.find((c) => c.key === category)?.label || "Expense",
       date: isEditing ? expense!.date : new Date().toISOString(),
+      paymentMethod,
+      payee: payee.trim() || undefined,
     };
 
     if (isEditing) {
@@ -83,6 +99,12 @@ export function AddExpenseModal({ visible, onClose, expense }: AddExpenseModalPr
   }
 
   const isValid = parseFloat(amount) > 0;
+
+  const payeeSuggestions = payee.trim()
+    ? recentPayees.filter(
+        (p) => p.toLowerCase().includes(payee.toLowerCase()) && p.toLowerCase() !== payee.toLowerCase()
+      ).slice(0, 4)
+    : recentPayees.slice(0, 4);
 
   return (
     <Modal
@@ -105,103 +127,187 @@ export function AddExpenseModal({ visible, onClose, expense }: AddExpenseModalPr
         >
           <View style={[styles.handle, { backgroundColor: colors.border }]} />
 
-          <View style={styles.header}>
-            <Text style={[styles.title, { color: colors.foreground }]}>
-              {isEditing ? "Edit Expense" : "Add Expense"}
-            </Text>
-            <Pressable onPress={onClose} hitSlop={16}>
-              <Feather name="x" size={22} color={colors.mutedForeground} />
-            </Pressable>
-          </View>
-
-          <View style={[styles.amountRow, { borderBottomColor: colors.border }]}>
-            <Text style={[styles.currencySymbol, { color: colors.primary }]}>₹</Text>
-            <TextInput
-              style={[styles.amountInput, { color: colors.foreground }]}
-              placeholder="0.00"
-              placeholderTextColor={colors.mutedForeground}
-              keyboardType="decimal-pad"
-              value={amount}
-              onChangeText={setAmount}
-              autoFocus
-            />
-          </View>
-
-          <TextInput
-            style={[
-              styles.descInput,
-              {
-                backgroundColor: colors.muted,
-                color: colors.foreground,
-                borderRadius: colors.radius,
-              },
-            ]}
-            placeholder="Description (optional)"
-            placeholderTextColor={colors.mutedForeground}
-            value={description}
-            onChangeText={setDescription}
-            returnKeyType="done"
-          />
-
-          <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>Category</Text>
-
           <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.categoriesScroll}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
           >
-            {CATEGORIES.map((cat) => {
-              const isSelected = category === cat.key;
-              return (
-                <Pressable
-                  key={cat.key}
-                  onPress={() => setCategory(cat.key)}
-                  style={[
-                    styles.catChip,
-                    {
-                      backgroundColor: isSelected ? colors.primary : colors.muted,
-                      borderRadius: colors.radius,
-                    },
-                  ]}
-                >
-                  <Feather
-                    name={cat.icon as any}
-                    size={16}
-                    color={isSelected ? colors.primaryForeground : colors.mutedForeground}
-                  />
-                  <Text
+            <View style={styles.header}>
+              <Text style={[styles.title, { color: colors.foreground }]}>
+                {isEditing ? "Edit Expense" : "Add Expense"}
+              </Text>
+              <Pressable onPress={onClose} hitSlop={16}>
+                <Feather name="x" size={22} color={colors.mutedForeground} />
+              </Pressable>
+            </View>
+
+            <View style={[styles.amountRow, { borderBottomColor: colors.border }]}>
+              <Text style={[styles.currencySymbol, { color: colors.primary }]}>₹</Text>
+              <TextInput
+                style={[styles.amountInput, { color: colors.foreground }]}
+                placeholder="0.00"
+                placeholderTextColor={colors.mutedForeground}
+                keyboardType="decimal-pad"
+                value={amount}
+                onChangeText={setAmount}
+                autoFocus
+              />
+            </View>
+
+            <TextInput
+              style={[
+                styles.descInput,
+                {
+                  backgroundColor: colors.muted,
+                  color: colors.foreground,
+                  borderRadius: colors.radius,
+                },
+              ]}
+              placeholder="Description (optional)"
+              placeholderTextColor={colors.mutedForeground}
+              value={description}
+              onChangeText={setDescription}
+              returnKeyType="done"
+            />
+
+            <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>Category</Text>
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.categoriesScroll}
+            >
+              {CATEGORIES.map((cat) => {
+                const isSelected = category === cat.key;
+                return (
+                  <Pressable
+                    key={cat.key}
+                    onPress={() => setCategory(cat.key)}
                     style={[
-                      styles.catLabel,
-                      { color: isSelected ? colors.primaryForeground : colors.mutedForeground },
+                      styles.catChip,
+                      {
+                        backgroundColor: isSelected ? colors.primary : colors.muted,
+                        borderRadius: colors.radius,
+                      },
                     ]}
                   >
-                    {cat.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+                    <Feather
+                      name={cat.icon as any}
+                      size={16}
+                      color={isSelected ? colors.primaryForeground : colors.mutedForeground}
+                    />
+                    <Text
+                      style={[
+                        styles.catLabel,
+                        { color: isSelected ? colors.primaryForeground : colors.mutedForeground },
+                      ]}
+                    >
+                      {cat.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
 
-          <Pressable
-            onPress={handleSave}
-            disabled={!isValid}
-            style={[
-              styles.addBtn,
-              {
-                backgroundColor: isValid ? colors.primary : colors.muted,
-                borderRadius: colors.radius,
-              },
-            ]}
-          >
-            <Feather
-              name={isEditing ? "check" : "plus"}
-              size={18}
-              color={isValid ? colors.primaryForeground : colors.mutedForeground}
+            <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>Paid via</Text>
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.categoriesScroll}
+            >
+              {PAYMENT_METHODS.map((pm) => {
+                const isSelected = paymentMethod === pm.key;
+                return (
+                  <Pressable
+                    key={pm.key}
+                    onPress={() => setPaymentMethod(isSelected ? undefined : pm.key)}
+                    style={[
+                      styles.catChip,
+                      {
+                        backgroundColor: isSelected ? colors.success : colors.muted,
+                        borderRadius: colors.radius,
+                      },
+                    ]}
+                  >
+                    <Feather
+                      name={pm.icon as any}
+                      size={16}
+                      color={isSelected ? colors.successForeground : colors.mutedForeground}
+                    />
+                    <Text
+                      style={[
+                        styles.catLabel,
+                        { color: isSelected ? colors.successForeground : colors.mutedForeground },
+                      ]}
+                    >
+                      {pm.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+
+            <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>Paid to (optional)</Text>
+
+            <TextInput
+              style={[
+                styles.descInput,
+                {
+                  backgroundColor: colors.muted,
+                  color: colors.foreground,
+                  borderRadius: colors.radius,
+                  marginBottom: payeeSuggestions.length > 0 ? 8 : 20,
+                },
+              ]}
+              placeholder="e.g. Mess uncle, Ravi, Domino's"
+              placeholderTextColor={colors.mutedForeground}
+              value={payee}
+              onChangeText={setPayee}
+              returnKeyType="done"
             />
-            <Text style={[styles.addBtnText, { color: isValid ? colors.primaryForeground : colors.mutedForeground }]}>
-              {isEditing ? "Save Changes" : "Add Expense"}
-            </Text>
-          </Pressable>
+
+            {payeeSuggestions.length > 0 && (
+              <View style={styles.suggestionsRow}>
+                {payeeSuggestions.map((p) => (
+                  <Pressable
+                    key={p}
+                    onPress={() => setPayee(p)}
+                    style={[
+                      styles.suggestion,
+                      { backgroundColor: colors.secondary, borderRadius: colors.radius - 4 },
+                    ]}
+                  >
+                    <Feather name="user" size={11} color={colors.secondaryForeground} />
+                    <Text style={[styles.suggestionText, { color: colors.secondaryForeground }]}>
+                      {p}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
+
+            <Pressable
+              onPress={handleSave}
+              disabled={!isValid}
+              style={[
+                styles.addBtn,
+                {
+                  backgroundColor: isValid ? colors.primary : colors.muted,
+                  borderRadius: colors.radius,
+                  marginTop: payeeSuggestions.length > 0 ? 16 : 0,
+                },
+              ]}
+            >
+              <Feather
+                name={isEditing ? "check" : "plus"}
+                size={18}
+                color={isValid ? colors.primaryForeground : colors.mutedForeground}
+              />
+              <Text style={[styles.addBtnText, { color: isValid ? colors.primaryForeground : colors.mutedForeground }]}>
+                {isEditing ? "Save Changes" : "Add Expense"}
+              </Text>
+            </Pressable>
+          </ScrollView>
         </View>
       </View>
     </Modal>
@@ -217,6 +323,7 @@ const styles = StyleSheet.create({
   sheet: {
     paddingHorizontal: 20,
     paddingTop: 12,
+    maxHeight: "92%",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: -8 },
     shadowOpacity: 0.2,
@@ -285,6 +392,23 @@ const styles = StyleSheet.create({
   },
   catLabel: {
     fontSize: 14,
+    fontFamily: "Inter_500Medium",
+  },
+  suggestionsRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+    marginBottom: 4,
+  },
+  suggestion: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  suggestionText: {
+    fontSize: 12,
     fontFamily: "Inter_500Medium",
   },
   addBtn: {

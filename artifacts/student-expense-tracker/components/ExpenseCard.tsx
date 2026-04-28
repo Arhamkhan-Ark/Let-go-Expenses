@@ -42,6 +42,14 @@ const CATEGORY_COLORS: Record<string, string> = {
   other: "#6b7280",
 };
 
+const PAYMENT_LABELS: Record<string, { label: string; icon: string }> = {
+  upi: { label: "UPI", icon: "smartphone" },
+  card: { label: "Card", icon: "credit-card" },
+  cash: { label: "Cash", icon: "dollar-sign" },
+  netbanking: { label: "Net Banking", icon: "globe" },
+  other: { label: "Other", icon: "more-horizontal" },
+};
+
 interface ExpenseCardProps {
   expense: Expense;
   currencySymbol: string;
@@ -115,10 +123,34 @@ export function ExpenseCard({ expense, currencySymbol, index, onEdit }: ExpenseC
         <View style={styles.info}>
           <Text style={[styles.description, { color: colors.foreground }]} numberOfLines={1}>
             {expense.description}
+            {expense.payee ? (
+              <Text style={[styles.payee, { color: colors.mutedForeground }]}>
+                {"  · "}{expense.payee}
+              </Text>
+            ) : null}
           </Text>
-          <Text style={[styles.meta, { color: colors.mutedForeground }]}>
-            {dateStr} · {timeStr}
-          </Text>
+          <View style={styles.metaRow}>
+            <Text style={[styles.meta, { color: colors.mutedForeground }]}>
+              {dateStr} · {timeStr}
+            </Text>
+            {expense.paymentMethod && PAYMENT_LABELS[expense.paymentMethod] && (
+              <View
+                style={[
+                  styles.payChip,
+                  { backgroundColor: colors.success + "20", borderRadius: colors.radius - 6 },
+                ]}
+              >
+                <Feather
+                  name={PAYMENT_LABELS[expense.paymentMethod].icon as any}
+                  size={9}
+                  color={colors.success}
+                />
+                <Text style={[styles.payChipText, { color: colors.success }]}>
+                  {PAYMENT_LABELS[expense.paymentMethod].label}
+                </Text>
+              </View>
+            )}
+          </View>
         </View>
 
         <Text style={[styles.amount, { color: colors.foreground }]}>
@@ -172,6 +204,28 @@ const styles = StyleSheet.create({
   meta: {
     fontSize: 12,
     fontFamily: "Inter_400Regular",
+  },
+  metaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 1,
+  },
+  payee: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+  },
+  payChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+  },
+  payChipText: {
+    fontSize: 9,
+    fontFamily: "Inter_600SemiBold",
+    letterSpacing: 0.3,
   },
   amount: {
     fontSize: 15,
