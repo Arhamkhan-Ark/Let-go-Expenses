@@ -14,13 +14,22 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { PinLock } from "@/components/PinLock";
 import { ExpenseProvider } from "@/context/ExpenseContext";
+import { usePinLock } from "@/hooks/usePinLock";
 
 SplashScreen.preventAutoHideAsync();
 
 const queryClient = new QueryClient();
 
 function RootLayoutNav() {
+  const lock = usePinLock();
+
+  if (lock.status === "loading") return null;
+  if (lock.status !== "unlocked") {
+    return <PinLock api={lock} />;
+  }
+
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
